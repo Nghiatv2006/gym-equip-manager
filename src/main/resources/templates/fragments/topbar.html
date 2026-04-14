@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Topbar với sidebar toggle -->
+<div th:fragment="topbar(pageTitle, pageSubtitle)">
+    <div class="topbar">
+        <div class="d-flex align-items-center gap-3">
+            <button class="toggle-btn" id="sidebarToggle" title="Ẩn/hiện menu">
+                <i class="fas fa-bars"></i>
+            </button>
+            <div>
+                <div class="page-title" th:text="${pageTitle}">Tiêu đề</div>
+                <div class="page-subtitle" th:text="${pageSubtitle}">Mô tả</div>
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-3">
+            <!-- Thông báo dropdown -->
+            <div class="dropdown">
+                <button class="toggle-btn position-relative dropdown-toggle" type="button" id="bellDropdown" data-bs-toggle="dropdown" aria-expanded="false" title="Thông báo" style="border:none;background:transparent;cursor:pointer">
+                    <i class="fas fa-bell"></i>
+                    <span th:if="${soThongBaoMoi != null && soThongBaoMoi > 0}" 
+                          class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
+                          style="font-size:0.6rem;padding:0.2em 0.4em" th:text="${soThongBaoMoi}">3</span>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm" aria-labelledby="bellDropdown" style="width: 320px; max-height: 400px; overflow-y: auto;">
+                    <li><h6 class="dropdown-header">Thông báo của bạn</h6></li>
+                    <li th:if="${soThongBaoMoi == 0}">
+                        <a class="dropdown-item text-muted text-center" href="#">Không có thông báo mới</a>
+                    </li>
+                    <li th:each="tb : ${dsThongBaoMoi}">
+                        <a class="dropdown-item" th:href="@{/thongbao/doc/{id}(id=${tb.maThongBao})}">
+                            <div class="d-flex align-items-center">
+                                <i class="fas fa-exclamation-circle text-warning me-2 fs-5"></i>
+                                <div>
+                                    <div class="text-wrap" style="font-size: 0.85rem;" th:text="${tb.noiDung}">Nội dung</div>
+                                    <div class="text-muted" style="font-size: 0.70rem;" th:text="${#temporals.format(tb.taoLuc, 'dd/MM/yyyy HH:mm')}">Time</div>
+                                </div>
+                            </div>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+            <!-- User info -->
+            <div class="d-flex align-items-center gap-2 bg-light px-3 py-2 rounded-pill">
+                <div th:if="${currentUser?.anhDaiDien}">
+                    <img th:src="${currentUser.anhDaiDien}" alt="avatar"
+                         style="width:30px;height:30px;border-radius:50%;object-fit:cover">
+                </div>
+                <div class="avatar-circle" th:unless="${currentUser?.anhDaiDien}"
+                     th:text="${currentUser?.hoTen != null ? currentUser.hoTen.substring(0,1).toUpperCase() : 'U'}"
+                     style="width:30px;height:30px;font-size:0.8rem">U</div>
+                <div>
+                    <div class="fw-bold" style="font-size:0.85rem;line-height:1"
+                         th:text="${currentUser?.hoTen ?: 'Người dùng'}">Người dùng</div>
+                    <div style="font-size:0.72rem;color:#adb5bd"
+                         th:text="${currentUser?.vaiTro ?: ''}">vai trò</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

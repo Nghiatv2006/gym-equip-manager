@@ -1,0 +1,47 @@
+TB-34	Epic	Vai trò	User Story	Mục tiêu	Độ ưu tiên 	Business Value
+TB-01	Quản lý thiết bị	Quản lý	Thêm thiết bị mới (tên, mã, loại, hãng, số lượng, ngày mua, giá trị) và lưu vào hệ thống (database), đồng thời ghi nhận vào kho thiết bị	Có danh sách đầy đủ tài sản phòng gym	1	High
+TB-02	Quản lý thiết bị	Quản lý	Xem danh sách thiết bị và lọc theo loại/trạng thái	Nắm bắt tổng quan nhanh chóng	1	High
+TB-03	Quản lý thiết bị	Quản lý	Chỉnh sửa / xóa thông tin thiết bị	Dữ liệu luôn chính xác, cập nhật	1	High
+TB-04	Quản lý thiết bị	Quản lý	Phân loại thiết bị theo khu vực (cardio, tạ, yoga...)	Dễ kiểm soát vị trí	2	Medium
+TB-05	Quản lý thiết bị	Quản lý	Upload ảnh thiết bị	Nhận diện nhanh khi kiểm tra	3	Low
+TB-06	Vận hành	Nhân viên	Cập nhật trạng thái thiết bị (Hoạt động / Hỏng / Đang sửa / Ngừng dùng)	Biết máy nào đang dùng được	1	High
+TB-07	Vận hành	Hội viên	Xem trạng thái máy theo thời gian thực	Không mất công đến nơi máy hỏng	2	Medium
+TB-08	Bảo trì & sửa chữa	Quản lý	Nhận thông báo thiết bị hỏng	Xử lý sự cố kịp thời	1	High
+TB-09	Bảo trì & sửa chữa	Quản lý	Lên lịch bảo dưỡng định kỳ	Tránh hỏng hóc kéo dài	1	High
+TB-10	Bảo trì & sửa chữa	Quản lý	Nhận nhắc nhở trước ngày bảo dưỡng	Chuẩn bị nhân lực	2	Medium
+TB-11	Bảo trì & sửa chữa	Quản lý	Ghi nhận lịch sử sửa chữa (ngày, chi phí, mô tả)	Theo dõi vòng đời thiết bị	1	High
+TB-12	Bảo trì & sửa chữa	Quản lý	Tạo phiếu yêu cầu sửa chữa	Có quy trình rõ ràng	2	Medium
+TB-13	Bảo trì & sửa chữa	Quản lý	Kiểm kê thiết bị định kỳ	Phát hiện thất thoát	1	High
+TB-14	Bảo trì & sửa chữa	Quản lý	Theo dõi khấu hao thiết bị	Lên kế hoạch thay mới	2	Medium
+TB-15	Báo cáo	Quản lý	Xuất báo cáo kiểm kê (PDF/Excel)	Lưu hồ sơ, báo cáo cấp trên	2	Medium
+TB-16	Báo cáo	Quản lý	Xem dashboard tổng quan thiết bị	Nắm toàn bộ tình trạng	1	High
+TB-17	Báo cáo	Quản lý	Xem báo cáo chi phí sửa chữa theo tháng	Kiểm soát ngân sách	2	Medium
+TB-18	Báo cáo	Quản lý	Thống kê thiết bị hỏng nhiều nhất	Ưu tiên thay thế	2	Medium
+TB-19	Hệ thống	Hội viên	Báo thiết bị hỏng	Phản ánh nhanh sự cố	2	Medium
+TB-20	Hệ thống	Hệ thống	Gửi alert khi có thiết bị hỏng	Thông báo cho nhân viên	1	High
+TB-21	Hệ thống	Hệ thống	Xử lý conflict khi cập nhật trạng thái	Tránh sai dữ liệu	2	Medium
+TB-22	Hệ thống	Hệ thống	Ghi log mọi thao tác	Truy vết khi có lỗi	1	High
+TB-23	Hệ thống	Hệ thống	Hiển thị thời gian cập nhật trạng thái	Tăng độ tin cậy	3	Low
+TB-24	Hệ thống	Hệ thống	Tự chuyển 'Chưa xác minh' nếu lâu không update	Tránh dữ liệu lỗi thời	3	Low
+TB-25	Hệ thống	Hệ thống	Cảnh báo dữ liệu không chính xác	Giảm rủi ro sai sót	3	Low
+TB-26	Quản lý nhân viên	Quản lý	Thêm nhân viên (tên, mã, chức vụ, ca làm, liên hệ) và lưu vào hệ thống	Quản lý danh sách nhân sự	1	High
+TB-27	Quản lý nhân viên	Quản lý	Xem danh sách nhân viên và tìm kiếm / lọc theo chức vụ / ca làm	Nắm rõ nhân sự hiện có	1	High
+TB-28	Quản lý nhân viên	Quản lý	Chỉnh sửa / xóa thông tin nhân viên	Dữ liệu nhân sự luôn chính xác	1	High
+TB-29	Quản lý nhân viên	Quản lý	Gán nhân viên phụ trách khu vực (cardio, tạ, yoga...)	Rõ trách nhiệm theo khu vực	1	High
+TB-30	Quản lý nhân viên	Nhân viên	Báo cáo thiết bị hỏng / bất thường	Phát hiện sự cố kịp thời	1	High
+TB-31	Quản lý nhân viên	Nhân viên	Cập nhật trạng thái thiết bị trong phạm vi phụ trách	Dữ liệu phản ánh đúng thực tế	1	High
+TB-32	Quản lý nhân viên	Hệ thống	Gửi thông báo cho nhân viên phụ trách khi có thiết bị gặp vấn đề	Phản ứng nhanh theo khu vực	1	High
+TB-33	Quản lý nhân viên	Quản lý	Theo dõi hoạt động báo lỗi và cập nhật trạng thái của nhân viên	Đảm bảo nhân viên làm đúng trách nhiệm	2	Medium
+TB-34	Báo cáo	Quản lý	Lập và theo dõi kế hoạch ngân sách (Repair / Maintenance / New Purchase / Replacement) theo năm và khu vực	Kiểm soát chi tiêu chủ động	2	Medium
+TB-35	Báo cáo	Quản lý	Báo cáo Quản lý "Xem thống kê giờ hoạt động ước tính và thiết bị nào được dùng nhiều nhất	Ưu tiên bảo dưỡng đúng máy đúng thời điểm	3	Low
+TB-36	Báo cáo	Quản lý	Xem báo cáo ROI thiết bị: so sánh tổng chi phí sửa chữa vs giá trị còn lại	Ra quyết định thay thiết bị dựa trên dữ liệu	3	Low
+TB-37	Báo cáo	Quản lý	Xuất báo cáo kiểm kê / sửa chữa / khấu hao ra PDF hoặc Excel bất đồng bộ	Lưu hồ sơ và báo cáo cấp trên	2	Medium
+TB-38	Hệ thống	Hệ thống	Gửi alert tức thì khi có thiết bị hỏng Critical — kèm link điều hướng đến phiếu báo lỗi	Phản ứng trong vòng vài phút	1	High
+TB-39	Hệ thống	Hệ thống	Gửi thông báo qua nhiều kênh: In-App / Email / Push Notification / Zalo OA	Không bỏ lỡ thông báo quan trọng dù ở đâu	2	Medium
+TB-40	Hệ thống	Hệ thống	Ghi log toàn bộ thao tác quan trọng (tạo / sửa / xóa / đổi trạng thái) kèm IP và JSON thay đổi	Truy vết khi có lỗi hoặc tranh chấp	1	High
+TB-41	Hệ thống	Hệ thống	Xử lý conflict khi nhiều người cùng cập nhật trạng thái thiết bị (optimistic locking)	Tránh ghi đè dữ liệu sai	2	Medium
+TB-42	Hệ thống	Hệ thống	Tự động chuyển thiết bị sang 'Chưa xác minh' nếu quá X ngày không có cập nhật	Tránh dữ liệu lỗi thời	3	Low
+TB-43	Hệ thống	Hệ thống	Hệ thống tự sinh đề xuất thay thiết bị khi chi phí sửa vượt 60% giá trị còn lại hoặc sửa >5 lần/12 tháng	Tránh đổ tiền sửa thiết bị hết tuổi thọ kinh tế	2	Medium
+TB-44	Hệ thống	Quản lý	Quản lý và duyệt đề xuất thay thiết bị (Approved / Rejected / Deferred) kèm ghi chú	Ra quyết định thay thế có kiểm soát	2	Medium
+TB-45	Hệ thống	Hệ thống	Hiển thị thời gian cập nhật trạng thái gần nhất trên mỗi thiết bị	Tăng độ tin cậy thông tin	3	Low
+TB-46	Hệ thống	Quản lý	Thiết lập cảnh báo dữ liệu bất thường: thiết bị có trạng thái mâu thuẫn với lịch sử kiểm kê	Giảm rủi ro sai sót dữ liệu	3	Low

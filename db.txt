@@ -1,0 +1,1351 @@
+-- ================================================================
+--  GymEquipmentDB — PHIÊN BẢN CHUYÊN QUẢN LÝ THIẾT BỊ PHÒNG GYM
+--  Bản tinh gọn theo đúng yêu cầu:
+--    - CHỈ quản lý thiết bị phòng gym
+--    - KHÔNG quản lý hội viên
+--    - KHÔNG quản lý gói tập
+--    - KHÔNG quản lý check-in/check-out
+-- ================================================================
+
+SET NOCOUNT ON;
+
+IF DB_ID(N'GymEquipmentDB') IS NULL
+BEGIN
+    EXEC(N'CREATE DATABASE GymEquipmentDB COLLATE Vietnamese_CI_AI');
+    PRINT N'[INFO] Đã tạo mới database GymEquipmentDB';
+END
+ELSE
+BEGIN
+    PRINT N'[INFO] Database GymEquipmentDB đã tồn tại - sẽ dùng lại';
+END;
+GO
+
+USE GymEquipmentDB;
+GO
+
+-- ================================================================
+-- PHẦN 1: NGƯỜI DÙNG & NHÂN SỰ
+-- ================================================================
+
+IF OBJECT_ID(N'dbo.NguoiDung', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.NguoiDung (
+        ma_nguoi_dung   INT IDENTITY(1,1) PRIMARY KEY,
+        ho_ten          NVARCHAR(100) NOT NULL,
+        so_dien_thoai   VARCHAR(20),
+        email           VARCHAR(100) UNIQUE,
+        mat_khau_hash   VARCHAR(255),
+        vai_tro         NVARCHAR(30) NOT NULL
+                          CHECK (vai_tro IN (N'QUẢN TRỊ', N'QUẢN LÝ', N'NHÂN VIÊN')),
+        anh_dai_dien    VARCHAR(500) NULL,
+        ngay_sinh       DATE NULL,
+        gioi_tinh       NVARCHAR(10) NULL
+                          CHECK (gioi_tinh IN (N'Nam', N'Nữ', N'Khác')),
+        dia_chi         NVARCHAR(300) NULL,
+        dang_hoat_dong  BIT DEFAULT 1,
+        lan_dang_nhap   DATETIME NULL,
+        tao_luc         DATETIME DEFAULT GETDATE()
+    );
+    PRINT N'[OK] Tạo bảng NguoiDung';
+END;
+GO
+
+IF OBJECT_ID(N'dbo.HoSoNhanVien', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.HoSoNhanVien (
+        ma_nhan_vien    INT PRIMARY KEY,
+        ma_nhan_su      VARCHAR(50) UNIQUE NOT NULL,
+        chuc_vu         NVARCHAR(100),
+        ca_lam          NVARCHAR(50)
+                          CHECK (ca_lam IN (
+                            N'Sáng', N'Chiều', N'Tối', N'Toàn ngày', N'Linh hoạt')),
+        chuyen_mon      NVARCHAR(200) NULL,
+        ghi_chu         NVARCHAR(MAX) NULL,
+        FOREIGN KEY (ma_nhan_vien) REFERENCES dbo.NguoiDung(ma_nguoi_dung)
+    );
+    PRINT N'[OK] Tạo bảng HoSoNhanVien';
+END;
+GO
+
+-- ================================================================
+-- PHẦN 2: KHU VỰC & DANH MỤC
+-- ================================================================
+
+IF OBJECT_ID(N'dbo.KhuVuc', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.KhuVuc (
+        ma_khu_vuc      INT IDENTITY(1,1) PRIMARY KEY,
+        ten_khu_vuc     NVARCHAR(100) NOT NULL,
+        tang            NVARCHAR(50),
+        dien_tich_m2    DECIMAL(8,2) NULL,
+        suc_chua        INT NULL,
+        nguoi_phu_trach INT NULL,
+        mo_ta           NVARCHAR(300) NULL,
+        FOREIGN KEY (nguoi_phu_trach) REFERENCES dbo.HoSoNhanVien(ma_nhan_vien)
+    );
+    PRINT N'[OK] Tạo bảng KhuVuc';
+END;
+GO
+
+IF OBJECT_ID(N'dbo.DanhMuc', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.DanhMuc (
+        ma_danh_muc     INT IDENTITY(1,1) PRIMARY KEY,
+        ten_danh_muc    NVARCHAR(100) NOT NULL,
+        danh_muc_cha    INT NULL,
+        mo_ta           NVARCHAR(300),
+        bieu_tuong      VARCHAR(100) NULL,
+        FOREIGN KEY (danh_muc_cha) REFERENCES dbo.DanhMuc(ma_danh_muc)
+    );
+    PRINT N'[OK] Tạo bảng DanhMuc';
+END;
+GO
+
+-- ================================================================
+-- PHẦN 3: NHÀ CUNG CẤP & HỢP ĐỒNG THIẾT BỊ
+-- ================================================================
+
+IF OBJECT_ID(N'dbo.NhaCungCap', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.NhaCungCap (
+        ma_ncc          INT IDENTITY(1,1) PRIMARY KEY,
+        ten_ncc         NVARCHAR(200) NOT NULL,
+        nguoi_lien_he   NVARCHAR(100),
+        so_dien_thoai   VARCHAR(20),
+        email           VARCHAR(100),
+        dia_chi         NVARCHAR(300),
+        website         VARCHAR(200),
+        ma_so_thue      VARCHAR(50) NULL,
+        loai_ncc        NVARCHAR(50) DEFAULT N'Bán hàng'
+                          CHECK (loai_ncc IN (
+                            N'Bán hàng', N'Bảo trì', N'Cho thuê', N'Vận chuyển', N'Khác')),
+        xep_hang        TINYINT DEFAULT 3
+                          CHECK (xep_hang BETWEEN 1 AND 5),
+        ghi_chu         NVARCHAR(MAX),
+        dang_hoat_dong  BIT DEFAULT 1,
+        tao_luc         DATETIME DEFAULT GETDATE()
+    );
+    PRINT N'[OK] Tạo bảng NhaCungCap';
+END;
+GO
+
+IF OBJECT_ID(N'dbo.HopDongThietBi', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.HopDongThietBi (
+        ma_hop_dong      INT IDENTITY(1,1) PRIMARY KEY,
+        so_hop_dong      VARCHAR(100) UNIQUE NOT NULL,
+        ma_ncc           INT NOT NULL,
+        loai_hop_dong    NVARCHAR(50) DEFAULT N'Mua bán'
+                           CHECK (loai_hop_dong IN (
+                             N'Mua bán', N'Thuê', N'Bảo trì định kỳ', N'Bảo hành mở rộng')),
+        ngay_ky          DATE NOT NULL,
+        ngay_hieu_luc    DATE NOT NULL,
+        ngay_het_han     DATE,
+        gia_tri_hop_dong DECIMAL(18,2) NOT NULL,
+        tien_te          VARCHAR(10) DEFAULT 'VND',
+        file_dinh_kem    VARCHAR(500) NULL,
+        trang_thai       NVARCHAR(30) DEFAULT N'Hiệu lực'
+                           CHECK (trang_thai IN (
+                             N'Hiệu lực', N'Hết hạn', N'Đã thanh lý', N'Tạm dừng')),
+        nguoi_ky         INT NULL,
+        ghi_chu          NVARCHAR(MAX),
+        tao_luc          DATETIME DEFAULT GETDATE(),
+        FOREIGN KEY (ma_ncc) REFERENCES dbo.NhaCungCap(ma_ncc),
+        FOREIGN KEY (nguoi_ky) REFERENCES dbo.NguoiDung(ma_nguoi_dung)
+    );
+    PRINT N'[OK] Tạo bảng HopDongThietBi';
+END;
+GO
+
+-- ================================================================
+-- PHẦN 4: THIẾT BỊ
+-- ================================================================
+
+IF OBJECT_ID(N'dbo.ThietBi', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.ThietBi (
+        ma_thiet_bi         INT IDENTITY(1,1) PRIMARY KEY,
+        ma_code             VARCHAR(50) UNIQUE NOT NULL,
+        ma_qr               VARCHAR(200) UNIQUE,
+        ma_tai_san          VARCHAR(100) UNIQUE,
+        ten_thiet_bi        NVARCHAR(200) NOT NULL,
+        ma_danh_muc         INT,
+        ma_khu_vuc          INT,
+        ma_ncc              INT NULL,
+        ma_hop_dong         INT NULL,
+        thuong_hieu         NVARCHAR(100),
+        so_model            VARCHAR(100),
+        so_serie            VARCHAR(100) UNIQUE,
+        so_luong            INT DEFAULT 1 CHECK (so_luong > 0),
+        ngay_mua            DATE,
+        gia_mua             DECIMAL(18,2),
+        tuoi_tho_nam        INT DEFAULT 5 CHECK (tuoi_tho_nam > 0),
+        gia_tri_con_lai     DECIMAL(18,2) DEFAULT 0,
+        ngay_bat_dau_bh     DATE,
+        ngay_het_han_bh     DATE,
+        nha_cung_cap_bh     NVARCHAR(200),
+        anh_chinh           VARCHAR(500),
+        trang_thai          NVARCHAR(50) DEFAULT N'Hoạt động'
+                              CHECK (trang_thai IN (
+                                N'Hoạt động', N'Hỏng', N'Đang sửa',
+                                N'Ngừng dùng', N'Chưa xác minh', N'Chờ thay thế')),
+        cap_do_uu_tien      TINYINT DEFAULT 2
+                              CHECK (cap_do_uu_tien BETWEEN 1 AND 3),
+        thoi_gian_cap_nhat  DATETIME DEFAULT GETDATE(),
+        ghi_chu             NVARCHAR(MAX),
+        FOREIGN KEY (ma_danh_muc) REFERENCES dbo.DanhMuc(ma_danh_muc),
+        FOREIGN KEY (ma_khu_vuc)  REFERENCES dbo.KhuVuc(ma_khu_vuc),
+        FOREIGN KEY (ma_ncc)      REFERENCES dbo.NhaCungCap(ma_ncc),
+        FOREIGN KEY (ma_hop_dong) REFERENCES dbo.HopDongThietBi(ma_hop_dong)
+    );
+    PRINT N'[OK] Tạo bảng ThietBi';
+END;
+GO
+
+IF OBJECT_ID(N'dbo.HinhAnhThietBi', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.HinhAnhThietBi (
+        ma_hinh         INT IDENTITY(1,1) PRIMARY KEY,
+        ma_thiet_bi     INT NOT NULL,
+        duong_dan_anh   VARCHAR(500) NOT NULL,
+        loai_anh        NVARCHAR(50) DEFAULT N'chung'
+                          CHECK (loai_anh IN (
+                            N'chung', N'hu_hong', N'sau_sua', N'hoa_don', N'qr', N'bao_hanh')),
+        mo_ta_anh       NVARCHAR(200),
+        la_anh_chinh    BIT DEFAULT 0,
+        nguoi_tai_len   INT,
+        tai_len_luc     DATETIME DEFAULT GETDATE(),
+        FOREIGN KEY (ma_thiet_bi)   REFERENCES dbo.ThietBi(ma_thiet_bi),
+        FOREIGN KEY (nguoi_tai_len) REFERENCES dbo.NguoiDung(ma_nguoi_dung)
+    );
+    PRINT N'[OK] Tạo bảng HinhAnhThietBi';
+END;
+GO
+
+-- ================================================================
+-- PHẦN 5: PHỤ TÙNG / LINH KIỆN
+-- ================================================================
+
+IF OBJECT_ID(N'dbo.DanhSachPhuTung', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.DanhSachPhuTung (
+        ma_phu_tung     INT IDENTITY(1,1) PRIMARY KEY,
+        ma_code         VARCHAR(50) UNIQUE NOT NULL,
+        ten_phu_tung    NVARCHAR(200) NOT NULL,
+        don_vi          NVARCHAR(30) DEFAULT N'Cái'
+                          CHECK (don_vi IN (
+                            N'Cái', N'Bộ', N'Mét', N'Lít', N'Kg', N'Hộp', N'Cuộn')),
+        don_gia_nhap    DECIMAL(18,2) DEFAULT 0,
+        nha_cung_cap_id INT NULL,
+        danh_muc_id     INT NULL,
+        ghi_chu         NVARCHAR(MAX),
+        FOREIGN KEY (nha_cung_cap_id) REFERENCES dbo.NhaCungCap(ma_ncc),
+        FOREIGN KEY (danh_muc_id)     REFERENCES dbo.DanhMuc(ma_danh_muc)
+    );
+    PRINT N'[OK] Tạo bảng DanhSachPhuTung';
+END;
+GO
+
+IF OBJECT_ID(N'dbo.TonKhoPhuTung', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.TonKhoPhuTung (
+        ma_ton_kho          INT IDENTITY(1,1) PRIMARY KEY,
+        ma_phu_tung         INT NOT NULL UNIQUE,
+        so_luong_ton        DECIMAL(10,2) DEFAULT 0,
+        so_luong_toi_thieu  DECIMAL(10,2) DEFAULT 0,
+        vi_tri_luu_tru      NVARCHAR(100) NULL,
+        cap_nhat_luc        DATETIME DEFAULT GETDATE(),
+        FOREIGN KEY (ma_phu_tung) REFERENCES dbo.DanhSachPhuTung(ma_phu_tung)
+    );
+    PRINT N'[OK] Tạo bảng TonKhoPhuTung';
+END;
+GO
+
+-- ================================================================
+-- PHẦN 6: KHẤU HAO
+-- ================================================================
+
+IF OBJECT_ID(N'dbo.KhauHao', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.KhauHao (
+        ma_khau_hao         INT IDENTITY(1,1) PRIMARY KEY,
+        ma_thiet_bi         INT NOT NULL,
+        nam_tai_chinh       INT NOT NULL,
+        phuong_phap         NVARCHAR(50) DEFAULT N'Đường thẳng'
+                              CHECK (phuong_phap IN (
+                                N'Đường thẳng', N'Số dư giảm dần', N'Theo sản lượng')),
+        so_tien_khau_hao    DECIMAL(18,2) NOT NULL,
+        luy_ke_khau_hao     DECIMAL(18,2) NOT NULL,
+        gia_tri_con_lai     DECIMAL(18,2) NOT NULL,
+        tinh_luc            DATETIME DEFAULT GETDATE(),
+        FOREIGN KEY (ma_thiet_bi) REFERENCES dbo.ThietBi(ma_thiet_bi),
+        UNIQUE (ma_thiet_bi, nam_tai_chinh)
+    );
+    PRINT N'[OK] Tạo bảng KhauHao';
+END;
+GO
+
+-- ================================================================
+-- PHẦN 7: BÁO HỎNG & SỬA CHỮA
+-- ================================================================
+
+IF OBJECT_ID(N'dbo.BaoHong', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.BaoHong (
+        ma_bao_hong     INT IDENTITY(1,1) PRIMARY KEY,
+        ma_thiet_bi     INT NOT NULL,
+        nguoi_bao       INT NULL,
+        muc_do          NVARCHAR(20) DEFAULT N'Trung bình'
+                          CHECK (muc_do IN (
+                            N'Thấp', N'Trung bình', N'Cao', N'Nghiêm trọng')),
+        mo_ta           NVARCHAR(MAX) NOT NULL,
+        thoi_gian_bao   DATETIME DEFAULT GETDATE(),
+        trang_thai      NVARCHAR(50) DEFAULT N'Chờ xử lý'
+                          CHECK (trang_thai IN (
+                            N'Chờ xử lý', N'Đã phân công', N'Đang xử lý',
+                            N'Đã giải quyết', N'Đã đóng')),
+        nguoi_phan_cong INT NULL,
+        giao_luc        DATETIME NULL,
+        giai_quyet_luc  DATETIME NULL,
+        ghi_chu_xu_ly   NVARCHAR(MAX),
+        so_tien_du_kien DECIMAL(18,2) NULL,
+        FOREIGN KEY (ma_thiet_bi)     REFERENCES dbo.ThietBi(ma_thiet_bi),
+        FOREIGN KEY (nguoi_bao)       REFERENCES dbo.NguoiDung(ma_nguoi_dung),
+        FOREIGN KEY (nguoi_phan_cong) REFERENCES dbo.HoSoNhanVien(ma_nhan_vien)
+    );
+    PRINT N'[OK] Tạo bảng BaoHong';
+END;
+GO
+
+IF OBJECT_ID(N'dbo.HinhAnhBaoHong', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.HinhAnhBaoHong (
+        id              INT IDENTITY(1,1) PRIMARY KEY,
+        ma_bao_hong     INT NOT NULL,
+        ma_hinh         INT NOT NULL,
+        FOREIGN KEY (ma_bao_hong) REFERENCES dbo.BaoHong(ma_bao_hong),
+        FOREIGN KEY (ma_hinh)     REFERENCES dbo.HinhAnhThietBi(ma_hinh),
+        UNIQUE (ma_bao_hong, ma_hinh)
+    );
+    PRINT N'[OK] Tạo bảng HinhAnhBaoHong';
+END;
+GO
+
+IF OBJECT_ID(N'dbo.NguongCanhBaoBaoTri', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.NguongCanhBaoBaoTri (
+        ma_nguong       INT IDENTITY(1,1) PRIMARY KEY,
+        ma_thiet_bi     INT NULL,
+        ma_danh_muc     INT NULL,
+        loai_canh_bao   NVARCHAR(80)
+                          CHECK (loai_canh_bao IN (
+                            N'Số ngày kể từ lần cuối',
+                            N'Số ngày tới lịch dự kiến',
+                            N'Số lần sửa mỗi tháng',
+                            N'Ngày hết hạn bảo hành',
+                            N'Giờ sử dụng kể từ lần cuối')),
+        gia_tri_nguong  INT NOT NULL,
+        dang_kich_hoat  BIT DEFAULT 1,
+        FOREIGN KEY (ma_thiet_bi) REFERENCES dbo.ThietBi(ma_thiet_bi),
+        FOREIGN KEY (ma_danh_muc) REFERENCES dbo.DanhMuc(ma_danh_muc)
+    );
+    PRINT N'[OK] Tạo bảng NguongCanhBaoBaoTri';
+END;
+GO
+
+IF OBJECT_ID(N'dbo.LichBaoTri', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.LichBaoTri (
+        ma_lich         INT IDENTITY(1,1) PRIMARY KEY,
+        ma_thiet_bi     INT NOT NULL,
+        ngay_du_kien    DATE NOT NULL,
+        loai_bao_tri    NVARCHAR(50) DEFAULT N'Định kỳ'
+                          CHECK (loai_bao_tri IN (
+                            N'Định kỳ', N'Phòng ngừa', N'Kiểm tra', N'Hiệu chỉnh')),
+        nguoi_phu_trach INT NULL,
+        chi_phi_du_kien DECIMAL(18,2) DEFAULT 0,
+        trang_thai      NVARCHAR(50) DEFAULT N'Chờ thực hiện'
+                          CHECK (trang_thai IN (
+                            N'Chờ thực hiện', N'Hoàn thành', N'Quá hạn', N'Đã hủy')),
+        hoan_thanh_luc  DATETIME NULL,
+        chi_phi_thuc_te DECIMAL(18,2) DEFAULT 0,
+        ghi_chu         NVARCHAR(MAX),
+        FOREIGN KEY (ma_thiet_bi)     REFERENCES dbo.ThietBi(ma_thiet_bi),
+        FOREIGN KEY (nguoi_phu_trach) REFERENCES dbo.HoSoNhanVien(ma_nhan_vien)
+    );
+    PRINT N'[OK] Tạo bảng LichBaoTri';
+END;
+GO
+
+IF OBJECT_ID(N'dbo.LichSuSuaChua', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.LichSuSuaChua (
+        ma_sua_chua     INT IDENTITY(1,1) PRIMARY KEY,
+        ma_thiet_bi     INT NOT NULL,
+        ma_bao_hong     INT NULL,
+        ma_ncc          INT NULL,
+        nguoi_thuc_hien INT NULL,
+        ngay_sua        DATE NOT NULL,
+        ngay_hoan_thanh DATE NULL,
+        chi_phi         DECIMAL(18,2) DEFAULT 0,
+        loai_chi_phi    NVARCHAR(50) DEFAULT N'Bên ngoài'
+                          CHECK (loai_chi_phi IN (
+                            N'Nội bộ', N'Bên ngoài', N'Bảo hành', N'Bảo hiểm')),
+        mo_ta           NVARCHAR(MAX),
+        ket_qua         NVARCHAR(50) DEFAULT N'Đã sửa xong'
+                          CHECK (ket_qua IN (
+                            N'Đã sửa xong', N'Sửa một phần',
+                            N'Thay thế mới', N'Thanh lý')),
+        FOREIGN KEY (ma_thiet_bi)     REFERENCES dbo.ThietBi(ma_thiet_bi),
+        FOREIGN KEY (ma_bao_hong)     REFERENCES dbo.BaoHong(ma_bao_hong),
+        FOREIGN KEY (ma_ncc)          REFERENCES dbo.NhaCungCap(ma_ncc),
+        FOREIGN KEY (nguoi_thuc_hien) REFERENCES dbo.HoSoNhanVien(ma_nhan_vien)
+    );
+    PRINT N'[OK] Tạo bảng LichSuSuaChua';
+END;
+GO
+
+IF OBJECT_ID(N'dbo.NhatKyTienDoBaoTri', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.NhatKyTienDoBaoTri (
+        ma_nhat_ky      INT IDENTITY(1,1) PRIMARY KEY,
+        ma_sua_chua     INT NOT NULL,
+        ten_buoc        NVARCHAR(100),
+        ghi_chu         NVARCHAR(MAX),
+        ma_hinh         INT NULL,
+        nguoi_ghi       INT NULL,
+        ghi_luc         DATETIME DEFAULT GETDATE(),
+        FOREIGN KEY (ma_sua_chua) REFERENCES dbo.LichSuSuaChua(ma_sua_chua),
+        FOREIGN KEY (ma_hinh)     REFERENCES dbo.HinhAnhThietBi(ma_hinh),
+        FOREIGN KEY (nguoi_ghi)   REFERENCES dbo.NguoiDung(ma_nguoi_dung)
+    );
+    PRINT N'[OK] Tạo bảng NhatKyTienDoBaoTri';
+END;
+GO
+
+IF OBJECT_ID(N'dbo.SuDungPhuTung', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.SuDungPhuTung (
+        ma_su_dung      INT IDENTITY(1,1) PRIMARY KEY,
+        ma_sua_chua     INT NOT NULL,
+        ma_phu_tung     INT NOT NULL,
+        so_luong        DECIMAL(10,2) NOT NULL CHECK (so_luong > 0),
+        don_gia         DECIMAL(18,2) DEFAULT 0,
+        ghi_chu         NVARCHAR(200),
+        FOREIGN KEY (ma_sua_chua) REFERENCES dbo.LichSuSuaChua(ma_sua_chua),
+        FOREIGN KEY (ma_phu_tung) REFERENCES dbo.DanhSachPhuTung(ma_phu_tung)
+    );
+    PRINT N'[OK] Tạo bảng SuDungPhuTung';
+END;
+GO
+
+-- ================================================================
+-- PHẦN 8: THEO DÕI SỬ DỤNG THIẾT BỊ
+-- ================================================================
+
+IF OBJECT_ID(N'dbo.NhatKySuDungThietBi', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.NhatKySuDungThietBi (
+        ma_nhat_ky      INT IDENTITY(1,1) PRIMARY KEY,
+        ma_thiet_bi     INT NOT NULL,
+        ngay_ghi        DATE NOT NULL,
+        gio_uoc_tinh    DECIMAL(5,2) DEFAULT 0,
+        so_luot_su_dung INT DEFAULT 0,
+        ghi_chu         NVARCHAR(200),
+        nguoi_ghi       INT NULL,
+        FOREIGN KEY (ma_thiet_bi) REFERENCES dbo.ThietBi(ma_thiet_bi),
+        FOREIGN KEY (nguoi_ghi)   REFERENCES dbo.NguoiDung(ma_nguoi_dung),
+        UNIQUE (ma_thiet_bi, ngay_ghi)
+    );
+    PRINT N'[OK] Tạo bảng NhatKySuDungThietBi';
+END;
+GO
+
+-- ================================================================
+-- PHẦN 9: NGÂN SÁCH
+-- ================================================================
+
+IF OBJECT_ID(N'dbo.KeHoachNganSach', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.KeHoachNganSach (
+        ma_ke_hoach      INT IDENTITY(1,1) PRIMARY KEY,
+        nam_tai_chinh    INT NOT NULL,
+        loai_ngan_sach   NVARCHAR(50)
+                           CHECK (loai_ngan_sach IN (
+                             N'Sửa chữa', N'Bảo trì', N'Mua mới', N'Thay thế', N'Phụ tùng')),
+        ma_khu_vuc       INT NULL,
+        so_tien_ke_hoach DECIMAL(18,2) NOT NULL,
+        so_tien_thuc_chi DECIMAL(18,2) DEFAULT 0,
+        nguoi_duyet      INT NULL,
+        duyet_luc        DATETIME NULL,
+        trang_thai       NVARCHAR(30) DEFAULT N'Chờ duyệt'
+                           CHECK (trang_thai IN (
+                             N'Chờ duyệt', N'Đã duyệt', N'Từ chối', N'Đã chi')),
+        ghi_chu          NVARCHAR(MAX),
+        tao_luc          DATETIME DEFAULT GETDATE(),
+        FOREIGN KEY (ma_khu_vuc) REFERENCES dbo.KhuVuc(ma_khu_vuc),
+        FOREIGN KEY (nguoi_duyet) REFERENCES dbo.NguoiDung(ma_nguoi_dung),
+        UNIQUE (nam_tai_chinh, loai_ngan_sach, ma_khu_vuc)
+    );
+    PRINT N'[OK] Tạo bảng KeHoachNganSach';
+END;
+GO
+
+-- ================================================================
+-- PHẦN 10: KIỂM KÊ
+-- ================================================================
+
+IF OBJECT_ID(N'dbo.KiemKe', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.KiemKe (
+        ma_kiem_ke      INT IDENTITY(1,1) PRIMARY KEY,
+        ngay_kiem_ke    DATE DEFAULT GETDATE(),
+        loai_kiem_ke    NVARCHAR(50) DEFAULT N'Định kỳ'
+                          CHECK (loai_kiem_ke IN (
+                            N'Định kỳ', N'Đột xuất', N'Hàng năm', N'Quét QR')),
+        ma_khu_vuc      INT NULL,
+        nguoi_thuc_hien INT NULL,
+        trang_thai      NVARCHAR(50) DEFAULT N'Đang tiến hành'
+                          CHECK (trang_thai IN (
+                            N'Đang tiến hành', N'Hoàn thành', N'Đã hủy')),
+        hoan_thanh_luc  DATETIME NULL,
+        ghi_chu         NVARCHAR(MAX),
+        FOREIGN KEY (nguoi_thuc_hien) REFERENCES dbo.HoSoNhanVien(ma_nhan_vien),
+        FOREIGN KEY (ma_khu_vuc)      REFERENCES dbo.KhuVuc(ma_khu_vuc)
+    );
+    PRINT N'[OK] Tạo bảng KiemKe';
+END;
+GO
+
+IF OBJECT_ID(N'dbo.ChiTietKiemKe', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.ChiTietKiemKe (
+        ma_chi_tiet         INT IDENTITY(1,1) PRIMARY KEY,
+        ma_kiem_ke          INT NOT NULL,
+        ma_thiet_bi         INT NOT NULL,
+        so_luong_thuc_te    INT NOT NULL CHECK (so_luong_thuc_te >= 0),
+        tinh_trang_quan_sat NVARCHAR(50)
+                              CHECK (tinh_trang_quan_sat IN (
+                                N'Hoạt động', N'Hỏng', N'Đang sửa', N'Ngừng dùng',
+                                N'Không tìm thấy', N'Thừa so với hệ thống')),
+        quet_qr             BIT DEFAULT 0,
+        ghi_chu             NVARCHAR(MAX),
+        FOREIGN KEY (ma_kiem_ke) REFERENCES dbo.KiemKe(ma_kiem_ke),
+        FOREIGN KEY (ma_thiet_bi) REFERENCES dbo.ThietBi(ma_thiet_bi)
+    );
+    PRINT N'[OK] Tạo bảng ChiTietKiemKe';
+END;
+GO
+
+-- ================================================================
+-- PHẦN 11: HỆ THỐNG
+-- ================================================================
+
+IF OBJECT_ID(N'dbo.NhatKyHeThong', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.NhatKyHeThong (
+        ma_nhat_ky      INT IDENTITY(1,1) PRIMARY KEY,
+        ma_nguoi_dung   INT NULL,
+        hanh_dong       VARCHAR(50) NOT NULL,
+        bang_doi_tuong  VARCHAR(100) NOT NULL,
+        id_doi_tuong    INT NOT NULL,
+        dia_chi_ip      VARCHAR(45),
+        thoi_gian       DATETIME DEFAULT GETDATE(),
+        chi_tiet        NVARCHAR(MAX),
+        FOREIGN KEY (ma_nguoi_dung) REFERENCES dbo.NguoiDung(ma_nguoi_dung)
+    );
+    PRINT N'[OK] Tạo bảng NhatKyHeThong';
+END;
+GO
+
+IF OBJECT_ID(N'dbo.ThongBao', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.ThongBao (
+        ma_thong_bao    INT IDENTITY(1,1) PRIMARY KEY,
+        ma_nguoi_nhan   INT NULL,
+        loai_thong_bao  NVARCHAR(50) DEFAULT N'Chung'
+                          CHECK (loai_thong_bao IN (
+                            N'Chung', N'Báo hỏng', N'Bảo trì đến hạn',
+                            N'Hết hạn bảo hành', N'Cảnh báo ngân sách',
+                            N'Phân công sửa', N'Nhắc kiểm kê',
+                            N'Phụ tùng sắp hết', N'Hệ thống', N'Thay thế thiết bị')),
+        bang_lien_quan  VARCHAR(100) NULL,
+        id_lien_quan    INT NULL,
+        kenh            NVARCHAR(20) DEFAULT N'Trong ứng dụng'
+                          CHECK (kenh IN (
+                            N'Trong ứng dụng', N'Email', N'Push', N'Zalo')),
+        noi_dung        NVARCHAR(MAX) NOT NULL,
+        duong_dan       VARCHAR(300) NULL,
+        da_doc          BIT DEFAULT 0,
+        tao_luc         DATETIME DEFAULT GETDATE(),
+        FOREIGN KEY (ma_nguoi_nhan) REFERENCES dbo.NguoiDung(ma_nguoi_dung)
+    );
+    PRINT N'[OK] Tạo bảng ThongBao';
+END;
+GO
+
+IF OBJECT_ID(N'dbo.CongViecXuatFile', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.CongViecXuatFile (
+        ma_cong_viec    INT IDENTITY(1,1) PRIMARY KEY,
+        nguoi_yeu_cau   INT NOT NULL,
+        loai_xuat       NVARCHAR(50)
+                          CHECK (loai_xuat IN (
+                            N'QR_PDF_KhuVuc', N'QR_PDF_TatCa',
+                            N'BaoCao_KiemKe', N'BaoCao_ChiPhiSua',
+                            N'BaoCao_KhauHao', N'BaoCao_BaoTri',
+                            N'BaoCao_ThietBiCanChuY', N'BaoCao_TonKhoPhuTung')),
+        tham_so         NVARCHAR(MAX),
+        trang_thai      NVARCHAR(20) DEFAULT N'Chờ'
+                          CHECK (trang_thai IN (
+                            N'Chờ', N'Đang xử lý', N'Hoàn thành', N'Lỗi')),
+        duong_dan_tai   VARCHAR(500) NULL,
+        thong_bao_loi   NVARCHAR(MAX) NULL,
+        yeu_cau_luc     DATETIME DEFAULT GETDATE(),
+        hoan_thanh_luc  DATETIME NULL,
+        FOREIGN KEY (nguoi_yeu_cau) REFERENCES dbo.NguoiDung(ma_nguoi_dung)
+    );
+    PRINT N'[OK] Tạo bảng CongViecXuatFile';
+END;
+GO
+
+IF OBJECT_ID(N'dbo.DeNghiThayThe', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.DeNghiThayThe (
+        ma_de_nghi          INT IDENTITY(1,1) PRIMARY KEY,
+        ma_thiet_bi         INT NOT NULL,
+        ly_do_de_xuat       NVARCHAR(100)
+                              CHECK (ly_do_de_xuat IN (
+                                N'Chi phí vượt 60% giá trị sổ sách',
+                                N'Sửa hơn 5 lần trong 12 tháng',
+                                N'Tuổi thọ vượt mức hữu dụng',
+                                N'Hỏng nghiêm trọng lặp lại')),
+        chi_tiet            NVARCHAR(MAX),
+        hanh_dong_de_nghi   NVARCHAR(50) DEFAULT N'Thay thế'
+                              CHECK (hanh_dong_de_nghi IN (
+                                N'Thay thế', N'Đánh giá lại', N'Thanh lý')),
+        tu_dong_tao_luc     DATETIME DEFAULT GETDATE(),
+        nguoi_duyet         INT NULL,
+        quyet_dinh          NVARCHAR(50) NULL
+                              CHECK (quyet_dinh IN (
+                                N'Đã duyệt', N'Từ chối', N'Tạm hoãn')),
+        duyet_luc           DATETIME NULL,
+        ghi_chu             NVARCHAR(MAX),
+        FOREIGN KEY (ma_thiet_bi) REFERENCES dbo.ThietBi(ma_thiet_bi),
+        FOREIGN KEY (nguoi_duyet) REFERENCES dbo.NguoiDung(ma_nguoi_dung)
+    );
+    PRINT N'[OK] Tạo bảng DeNghiThayThe';
+END;
+GO
+
+IF OBJECT_ID(N'dbo.CaiDatHeThong', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.CaiDatHeThong (
+        ma_cai_dat      INT IDENTITY(1,1) PRIMARY KEY,
+        nhom            VARCHAR(50) NOT NULL,
+        khoa            VARCHAR(100) NOT NULL UNIQUE,
+        gia_tri         NVARCHAR(MAX),
+        mo_ta           NVARCHAR(300),
+        cap_nhat_luc    DATETIME DEFAULT GETDATE(),
+        cap_nhat_boi    INT NULL,
+        FOREIGN KEY (cap_nhat_boi) REFERENCES dbo.NguoiDung(ma_nguoi_dung)
+    );
+    PRINT N'[OK] Tạo bảng CaiDatHeThong';
+END;
+GO
+
+-- ================================================================
+-- PHẦN 12: INDEXES HIỆU SUẤT
+-- ================================================================
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ThietBi_TrangThai_KhuVuc')
+    CREATE INDEX IX_ThietBi_TrangThai_KhuVuc
+        ON dbo.ThietBi (trang_thai, ma_khu_vuc);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ThietBi_HetHanBH')
+    CREATE INDEX IX_ThietBi_HetHanBH
+        ON dbo.ThietBi (ngay_het_han_bh)
+        WHERE ngay_het_han_bh IS NOT NULL;
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_BaoHong_TrangThai')
+    CREATE INDEX IX_BaoHong_TrangThai
+        ON dbo.BaoHong (trang_thai, ma_thiet_bi);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_LichBaoTri_NgayDuKien_TrangThai')
+    CREATE INDEX IX_LichBaoTri_NgayDuKien_TrangThai
+        ON dbo.LichBaoTri (ngay_du_kien, trang_thai);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_LichSuSuaChua_ThietBi_Ngay')
+    CREATE INDEX IX_LichSuSuaChua_ThietBi_Ngay
+        ON dbo.LichSuSuaChua (ma_thiet_bi, ngay_sua DESC);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_NhatKySuDungThietBi_ThietBi_Ngay')
+    CREATE INDEX IX_NhatKySuDungThietBi_ThietBi_Ngay
+        ON dbo.NhatKySuDungThietBi (ma_thiet_bi, ngay_ghi DESC);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_NhatKyHeThong_ThoiGian')
+    CREATE INDEX IX_NhatKyHeThong_ThoiGian
+        ON dbo.NhatKyHeThong (thoi_gian DESC);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ThongBao_NguoiNhan_DaDoc')
+    CREATE INDEX IX_ThongBao_NguoiNhan_DaDoc
+        ON dbo.ThongBao (ma_nguoi_nhan, da_doc)
+        WHERE da_doc = 0;
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_TonKhoPhuTung_MucTon')
+    CREATE INDEX IX_TonKhoPhuTung_MucTon
+        ON dbo.TonKhoPhuTung (so_luong_ton, so_luong_toi_thieu);
+GO
+
+PRINT N'[OK] Đã tạo indexes hiệu suất';
+GO
+
+-- ================================================================
+-- PHẦN 13: VIEWS
+-- ================================================================
+
+EXEC(N'
+CREATE OR ALTER VIEW dbo.V_TinhTrangBaoHanh AS
+SELECT
+    tb.ma_thiet_bi,
+    tb.ma_code,
+    tb.ten_thiet_bi,
+    tb.ngay_bat_dau_bh,
+    tb.ngay_het_han_bh,
+    tb.nha_cung_cap_bh,
+    DATEDIFF(DAY, GETDATE(), tb.ngay_het_han_bh) AS ngay_con_lai,
+    CASE
+        WHEN tb.ngay_het_han_bh IS NULL THEN N''Không có bảo hành''
+        WHEN tb.ngay_het_han_bh < GETDATE() THEN N''Đã hết hạn''
+        WHEN DATEDIFF(DAY, GETDATE(), tb.ngay_het_han_bh) <= 30 THEN N''Sắp hết (≤30 ngày)''
+        ELSE N''Còn hiệu lực''
+    END AS tinh_trang_bao_hanh,
+    kv.ten_khu_vuc,
+    ncc.ten_ncc
+FROM dbo.ThietBi tb
+LEFT JOIN dbo.KhuVuc kv ON kv.ma_khu_vuc = tb.ma_khu_vuc
+LEFT JOIN dbo.NhaCungCap ncc ON ncc.ma_ncc = tb.ma_ncc;
+');
+GO
+
+EXEC(N'
+CREATE OR ALTER VIEW dbo.V_GiaTriSoSach AS
+SELECT
+    tb.ma_thiet_bi,
+    tb.ma_code,
+    tb.ten_thiet_bi,
+    tb.gia_mua,
+    tb.ngay_mua,
+    tb.tuoi_tho_nam,
+    tb.gia_tri_con_lai AS gia_tri_thanh_ly,
+    kh.nam_tai_chinh AS nam_tai_chinh_moi_nhat,
+    kh.gia_tri_con_lai AS gia_tri_so_sach_hien_tai,
+    kh.luy_ke_khau_hao,
+    kh.so_tien_khau_hao AS khau_hao_nam,
+    DATEDIFF(YEAR, tb.ngay_mua, GETDATE()) AS tuoi_thiet_bi
+FROM dbo.ThietBi tb
+LEFT JOIN (
+    SELECT ma_thiet_bi, nam_tai_chinh, gia_tri_con_lai, luy_ke_khau_hao, so_tien_khau_hao
+    FROM dbo.KhauHao kh1
+    WHERE nam_tai_chinh = (
+        SELECT MAX(nam_tai_chinh)
+        FROM dbo.KhauHao kh2
+        WHERE kh2.ma_thiet_bi = kh1.ma_thiet_bi
+    )
+) kh ON kh.ma_thiet_bi = tb.ma_thiet_bi;
+');
+GO
+
+EXEC(N'
+CREATE OR ALTER VIEW dbo.V_HieuSuatNhanVien AS
+SELECT
+    nv.ma_nhan_vien,
+    nd.ho_ten,
+    nv.chuc_vu,
+    nv.ca_lam,
+    COUNT(bh.ma_bao_hong) AS tong_duoc_phan_cong,
+    SUM(CASE WHEN bh.trang_thai IN (N''Đã giải quyết'', N''Đã đóng'') THEN 1 ELSE 0 END) AS da_giai_quyet,
+    SUM(CASE WHEN bh.trang_thai NOT IN (N''Đã giải quyết'', N''Đã đóng'')
+              AND bh.nguoi_phan_cong IS NOT NULL THEN 1 ELSE 0 END) AS dang_xu_ly,
+    AVG(CASE WHEN bh.giao_luc IS NOT NULL AND bh.giai_quyet_luc IS NOT NULL
+             THEN CAST(DATEDIFF(MINUTE, bh.giao_luc, bh.giai_quyet_luc) AS FLOAT) / 60.0
+             ELSE NULL END) AS gio_xu_ly_tb,
+    SUM(CASE WHEN bh.muc_do = N''Nghiêm trọng''
+              AND bh.trang_thai IN (N''Đã giải quyết'', N''Đã đóng'') THEN 1 ELSE 0 END) AS xu_ly_nghiem_trong
+FROM dbo.HoSoNhanVien nv
+JOIN dbo.NguoiDung nd ON nd.ma_nguoi_dung = nv.ma_nhan_vien
+LEFT JOIN dbo.BaoHong bh ON bh.nguoi_phan_cong = nv.ma_nhan_vien
+GROUP BY nv.ma_nhan_vien, nd.ho_ten, nv.chuc_vu, nv.ca_lam;
+');
+GO
+
+EXEC(N'
+CREATE OR ALTER VIEW dbo.V_ThietBiCanChuY AS
+SELECT
+    tb.ma_thiet_bi,
+    tb.ma_code,
+    tb.ten_thiet_bi,
+    tb.trang_thai,
+    kv.ten_khu_vuc,
+    DATEDIFF(DAY, GETDATE(), tb.ngay_het_han_bh) AS con_lai_bao_hanh,
+    (SELECT COUNT(*) FROM dbo.BaoHong bh
+     WHERE bh.ma_thiet_bi = tb.ma_thiet_bi
+       AND bh.trang_thai NOT IN (N''Đã giải quyết'', N''Đã đóng'')) AS so_bao_hong_mo,
+    (SELECT COUNT(*) FROM dbo.LichBaoTri lbt
+     WHERE lbt.ma_thiet_bi = tb.ma_thiet_bi
+       AND lbt.trang_thai = N''Quá hạn'') AS qua_han_bao_tri,
+    (SELECT COUNT(*) FROM dbo.DeNghiThayThe dnt
+     WHERE dnt.ma_thiet_bi = tb.ma_thiet_bi
+       AND dnt.quyet_dinh IS NULL) AS cho_duyet_thay_the
+FROM dbo.ThietBi tb
+JOIN dbo.KhuVuc kv ON kv.ma_khu_vuc = tb.ma_khu_vuc
+WHERE
+    tb.trang_thai IN (N''Hỏng'', N''Đang sửa'', N''Chờ thay thế'')
+    OR DATEDIFF(DAY, GETDATE(), tb.ngay_het_han_bh) BETWEEN 0 AND 30
+    OR EXISTS (
+        SELECT 1
+        FROM dbo.LichBaoTri lbt
+        WHERE lbt.ma_thiet_bi = tb.ma_thiet_bi
+          AND lbt.trang_thai = N''Quá hạn''
+    )
+    OR EXISTS (
+        SELECT 1
+        FROM dbo.DeNghiThayThe dnt
+        WHERE dnt.ma_thiet_bi = tb.ma_thiet_bi
+          AND dnt.quyet_dinh IS NULL
+    );
+');
+GO
+
+EXEC(N'
+CREATE OR ALTER VIEW dbo.V_TonKhoPhuTungCanhBao AS
+SELECT
+    pt.ma_phu_tung,
+    pt.ma_code,
+    pt.ten_phu_tung,
+    pt.don_vi,
+    tk.so_luong_ton,
+    tk.so_luong_toi_thieu,
+    tk.vi_tri_luu_tru,
+    ncc.ten_ncc,
+    CASE
+        WHEN tk.so_luong_ton = 0 THEN N''Hết hàng''
+        WHEN tk.so_luong_ton <= tk.so_luong_toi_thieu THEN N''Sắp hết''
+        ELSE N''Đủ hàng''
+    END AS tinh_trang_ton_kho
+FROM dbo.DanhSachPhuTung pt
+JOIN dbo.TonKhoPhuTung tk ON tk.ma_phu_tung = pt.ma_phu_tung
+LEFT JOIN dbo.NhaCungCap ncc ON ncc.ma_ncc = pt.nha_cung_cap_id
+WHERE tk.so_luong_ton <= tk.so_luong_toi_thieu;
+');
+GO
+
+PRINT N'[OK] Đã tạo 5 views';
+GO
+
+-- ================================================================
+-- PHẦN 14: STORED PROCEDURES
+-- ================================================================
+
+IF OBJECT_ID(N'dbo.SP_TinhKhauHao', N'P') IS NOT NULL
+    DROP PROCEDURE dbo.SP_TinhKhauHao;
+GO
+
+CREATE PROCEDURE dbo.SP_TinhKhauHao
+    @ma_thiet_bi    INT,
+    @nam_tai_chinh  INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DECLARE @gia_mua DECIMAL(18,2),
+            @gia_tri_thanh_ly DECIMAL(18,2),
+            @tuoi_tho INT,
+            @khau_hao_nam DECIMAL(18,2),
+            @luy_ke_truoc DECIMAL(18,2),
+            @luy_ke_moi DECIMAL(18,2),
+            @gia_tri_con_lai DECIMAL(18,2);
+
+    SELECT
+        @gia_mua = gia_mua,
+        @gia_tri_thanh_ly = gia_tri_con_lai,
+        @tuoi_tho = tuoi_tho_nam
+    FROM dbo.ThietBi
+    WHERE ma_thiet_bi = @ma_thiet_bi;
+
+    IF @gia_mua IS NULL
+    BEGIN
+        RAISERROR(N''Không tìm thấy thiết bị'', 16, 1);
+        RETURN;
+    END
+
+    IF @tuoi_tho <= 0
+    BEGIN
+        RAISERROR(N''Tuổi thọ phải > 0'', 16, 1);
+        RETURN;
+    END
+
+    SET @khau_hao_nam = (@gia_mua - ISNULL(@gia_tri_thanh_ly, 0)) / @tuoi_tho;
+
+    SELECT @luy_ke_truoc = ISNULL(SUM(so_tien_khau_hao), 0)
+    FROM dbo.KhauHao
+    WHERE ma_thiet_bi = @ma_thiet_bi
+      AND nam_tai_chinh < @nam_tai_chinh;
+
+    SET @luy_ke_moi = @luy_ke_truoc + @khau_hao_nam;
+    SET @gia_tri_con_lai = @gia_mua - @luy_ke_moi;
+
+    IF @gia_tri_con_lai < ISNULL(@gia_tri_thanh_ly, 0)
+        SET @gia_tri_con_lai = ISNULL(@gia_tri_thanh_ly, 0);
+
+    MERGE dbo.KhauHao AS target
+    USING (
+        SELECT @ma_thiet_bi AS ma_thiet_bi,
+               @nam_tai_chinh AS nam_tai_chinh,
+               N''Đường thẳng'' AS phuong_phap,
+               @khau_hao_nam AS so_tien_khau_hao,
+               @luy_ke_moi AS luy_ke_khau_hao,
+               @gia_tri_con_lai AS gia_tri_con_lai
+    ) AS source
+    ON target.ma_thiet_bi = source.ma_thiet_bi
+       AND target.nam_tai_chinh = source.nam_tai_chinh
+    WHEN MATCHED THEN
+        UPDATE SET
+            so_tien_khau_hao = source.so_tien_khau_hao,
+            luy_ke_khau_hao = source.luy_ke_khau_hao,
+            gia_tri_con_lai = source.gia_tri_con_lai,
+            tinh_luc = GETDATE()
+    WHEN NOT MATCHED THEN
+        INSERT (ma_thiet_bi, nam_tai_chinh, phuong_phap,
+                so_tien_khau_hao, luy_ke_khau_hao, gia_tri_con_lai)
+        VALUES (source.ma_thiet_bi, source.nam_tai_chinh, source.phuong_phap,
+                source.so_tien_khau_hao, source.luy_ke_khau_hao, source.gia_tri_con_lai);
+
+    SELECT
+        N''Đã ghi khấu hao'' AS ket_qua,
+        @khau_hao_nam AS khau_hao_nam,
+        @luy_ke_moi AS luy_ke_khau_hao,
+        @gia_tri_con_lai AS gia_tri_con_lai;
+END;
+GO
+
+IF OBJECT_ID(N'dbo.SP_TaoThongBao', N'P') IS NOT NULL
+    DROP PROCEDURE dbo.SP_TaoThongBao;
+GO
+
+CREATE PROCEDURE dbo.SP_TaoThongBao
+    @ma_nguoi_nhan  INT,
+    @loai           NVARCHAR(50),
+    @noi_dung       NVARCHAR(MAX),
+    @bang_lq        VARCHAR(100) = NULL,
+    @id_lq          INT = NULL,
+    @kenh           NVARCHAR(20) = N'Trong ứng dụng'
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    INSERT INTO dbo.ThongBao
+        (ma_nguoi_nhan, loai_thong_bao, noi_dung, bang_lien_quan, id_lien_quan, kenh)
+    VALUES
+        (@ma_nguoi_nhan, @loai, @noi_dung, @bang_lq, @id_lq, @kenh);
+END;
+GO
+
+IF OBJECT_ID(N'dbo.SP_GhiNhanSuaChua', N'P') IS NOT NULL
+    DROP PROCEDURE dbo.SP_GhiNhanSuaChua;
+GO
+
+CREATE PROCEDURE dbo.SP_GhiNhanSuaChua
+    @ma_thiet_bi         INT,
+    @ma_bao_hong         INT = NULL,
+    @ma_ncc              INT = NULL,
+    @nguoi_thuc_hien     INT = NULL,
+    @ngay_sua            DATE,
+    @ngay_hoan_thanh     DATE = NULL,
+    @chi_phi             DECIMAL(18,2) = 0,
+    @loai_chi_phi        NVARCHAR(50) = N'Bên ngoài',
+    @mo_ta               NVARCHAR(MAX) = NULL,
+    @ket_qua             NVARCHAR(50) = N'Đã sửa xong'
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    INSERT INTO dbo.LichSuSuaChua (
+        ma_thiet_bi, ma_bao_hong, ma_ncc, nguoi_thuc_hien,
+        ngay_sua, ngay_hoan_thanh, chi_phi, loai_chi_phi, mo_ta, ket_qua
+    )
+    VALUES (
+        @ma_thiet_bi, @ma_bao_hong, @ma_ncc, @nguoi_thuc_hien,
+        @ngay_sua, @ngay_hoan_thanh, @chi_phi, @loai_chi_phi, @mo_ta, @ket_qua
+    );
+
+    IF @ket_qua IN (N'Đã sửa xong', N'Thay thế mới')
+    BEGIN
+        UPDATE dbo.ThietBi
+        SET trang_thai = N'Hoạt động',
+            thoi_gian_cap_nhat = GETDATE()
+        WHERE ma_thiet_bi = @ma_thiet_bi;
+    END
+
+    IF @ma_bao_hong IS NOT NULL
+    BEGIN
+        UPDATE dbo.BaoHong
+        SET trang_thai = N'Đã giải quyết',
+            giai_quyet_luc = GETDATE()
+        WHERE ma_bao_hong = @ma_bao_hong;
+    END
+
+    SELECT N'Đã ghi nhận sửa chữa' AS ket_qua, SCOPE_IDENTITY() AS ma_sua_chua;
+END;
+GO
+
+PRINT N'[OK] Đã tạo Stored Procedures';
+GO
+
+-- ================================================================
+-- PHẦN 15: TRIGGERS
+-- ================================================================
+
+IF OBJECT_ID(N'dbo.TR_BaoHong_CapNhatThietBi', N'TR') IS NOT NULL
+    DROP TRIGGER dbo.TR_BaoHong_CapNhatThietBi;
+GO
+
+CREATE TRIGGER dbo.TR_BaoHong_CapNhatThietBi
+ON dbo.BaoHong
+AFTER INSERT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    UPDATE tb
+    SET trang_thai = N'Hỏng',
+        thoi_gian_cap_nhat = GETDATE()
+    FROM dbo.ThietBi tb
+    JOIN inserted i ON i.ma_thiet_bi = tb.ma_thiet_bi
+    WHERE i.muc_do IN (N'Cao', N'Nghiêm trọng')
+      AND tb.trang_thai = N'Hoạt động';
+END;
+GO
+
+IF OBJECT_ID(N'dbo.TR_SuDungPhuTung_TruTonKho', N'TR') IS NOT NULL
+    DROP TRIGGER dbo.TR_SuDungPhuTung_TruTonKho;
+GO
+
+CREATE TRIGGER dbo.TR_SuDungPhuTung_TruTonKho
+ON dbo.SuDungPhuTung
+AFTER INSERT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    UPDATE tk
+    SET so_luong_ton = tk.so_luong_ton - i.so_luong,
+        cap_nhat_luc = GETDATE()
+    FROM dbo.TonKhoPhuTung tk
+    JOIN inserted i ON i.ma_phu_tung = tk.ma_phu_tung;
+END;
+GO
+
+IF OBJECT_ID(N'dbo.TR_ThietBi_GhiNhatKy', N'TR') IS NOT NULL
+    DROP TRIGGER dbo.TR_ThietBi_GhiNhatKy;
+GO
+
+CREATE TRIGGER dbo.TR_ThietBi_GhiNhatKy
+ON dbo.ThietBi
+AFTER UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    INSERT INTO dbo.NhatKyHeThong
+        (ma_nguoi_dung, hanh_dong, bang_doi_tuong, id_doi_tuong, chi_tiet)
+    SELECT
+        NULL,
+        'UPDATE',
+        'ThietBi',
+        i.ma_thiet_bi,
+        N'Trạng thái: ' + ISNULL(d.trang_thai, N'') + N' → ' + ISNULL(i.trang_thai, N'')
+    FROM inserted i
+    JOIN deleted d ON d.ma_thiet_bi = i.ma_thiet_bi
+    WHERE ISNULL(d.trang_thai, N'') <> ISNULL(i.trang_thai, N'');
+END;
+GO
+
+PRINT N'[OK] Đã tạo Triggers';
+GO
+
+-- ================================================================
+-- PHẦN 16: DỮ LIỆU MẪU
+-- ================================================================
+
+IF NOT EXISTS (SELECT 1 FROM dbo.DanhMuc)
+BEGIN
+    INSERT INTO dbo.DanhMuc (ten_danh_muc, mo_ta, bieu_tuong) VALUES
+    (N'Tạ & Máy kéo tạ',  N'Barbells, dumbbells, máy cable',       N'🏋️'),
+    (N'Cardio',            N'Máy chạy, xe đạp, máy leo cầu thang', N'🚴'),
+    (N'Yoga & Pilates',    N'Thảm, con lăn, khung yoga',           N'🧘'),
+    (N'Máy tổng hợp',      N'Multi-gym, smith machine',            N'⚙️'),
+    (N'Phụ trợ & An toàn', N'Gương, dây đai, bình cứu hỏa',        N'🛡️');
+END;
+GO
+
+IF NOT EXISTS (SELECT 1 FROM dbo.NhaCungCap)
+BEGIN
+    INSERT INTO dbo.NhaCungCap
+        (ten_ncc, nguoi_lien_he, so_dien_thoai, email, loai_ncc, xep_hang)
+    VALUES
+        (N'Life Fitness VN', N'Nguyễn Văn An', '0901234567', 'sales@lifefitness.vn', N'Bán hàng', 5),
+        (N'Technogym Vietnam', N'Trần Thị Bình', '0907654321', 'info@technogym.vn', N'Bán hàng', 5),
+        (N'Công ty ABC Sport', N'Lê Văn Cường', '0912345678', 'abc@sport.vn', N'Bán hàng', 4),
+        (N'Dịch vụ sửa chữa XYZ', N'Phạm Văn Dũng', '0923456789', 'xyz@repair.vn', N'Bảo trì', 3);
+END;
+GO
+
+IF NOT EXISTS (SELECT 1 FROM dbo.NguoiDung)
+BEGIN
+    INSERT INTO dbo.NguoiDung
+        (ho_ten, so_dien_thoai, email, vai_tro, gioi_tinh)
+    VALUES
+        (N'Nguyễn Văn Quản Lý', '0901111111', 'manager@gym.vn', N'QUẢN LÝ', N'Nam'),
+        (N'Trần Thị Nhân Viên', '0902222222', 'staff1@gym.vn', N'NHÂN VIÊN', N'Nữ'),
+        (N'Admin Hệ Thống', '0900000000', 'admin@gym.vn', N'QUẢN TRỊ', N'Nam'),
+        (N'Phạm Thị Kỹ Thuật', '0904444444', 'kythuat@gym.vn', N'NHÂN VIÊN', N'Nữ');
+END;
+GO
+
+IF NOT EXISTS (SELECT 1 FROM dbo.HoSoNhanVien)
+BEGIN
+    INSERT INTO dbo.HoSoNhanVien
+        (ma_nhan_vien, ma_nhan_su, chuc_vu, ca_lam, chuyen_mon)
+    VALUES
+        (1, 'NV-001', N'Quản lý ca', N'Sáng', N'Quản lý vận hành thiết bị'),
+        (2, 'NV-002', N'Kỹ thuật viên', N'Toàn ngày', N'Sửa chữa thiết bị cơ điện'),
+        (4, 'NV-003', N'Kỹ thuật viên', N'Chiều', N'Bảo trì thiết bị cardio');
+END;
+GO
+
+IF NOT EXISTS (SELECT 1 FROM dbo.KhuVuc)
+BEGIN
+    INSERT INTO dbo.KhuVuc
+        (ten_khu_vuc, tang, dien_tich_m2, suc_chua, nguoi_phu_trach)
+    VALUES
+        (N'Khu Cardio', N'Tầng 1', 80.0, 20, 2),
+        (N'Khu Tạ Tự Do', N'Tầng 1', 60.0, 15, 2),
+        (N'Khu Yoga & Pilates', N'Tầng 2', 50.0, 12, NULL),
+        (N'Phòng Máy Tổng Hợp', N'Tầng 2', 70.0, 10, 2);
+END;
+GO
+
+IF NOT EXISTS (SELECT 1 FROM dbo.NguongCanhBaoBaoTri)
+BEGIN
+    INSERT INTO dbo.NguongCanhBaoBaoTri
+        (ma_danh_muc, loai_canh_bao, gia_tri_nguong)
+    VALUES
+        (1, N'Số ngày kể từ lần cuối', 90),
+        (2, N'Số ngày kể từ lần cuối', 30),
+        (2, N'Giờ sử dụng kể từ lần cuối', 200),
+        (NULL, N'Ngày hết hạn bảo hành', 30),
+        (NULL, N'Số lần sửa mỗi tháng', 3);
+END;
+GO
+
+IF NOT EXISTS (SELECT 1 FROM dbo.KeHoachNganSach)
+BEGIN
+    INSERT INTO dbo.KeHoachNganSach
+        (nam_tai_chinh, loai_ngan_sach, so_tien_ke_hoach, nguoi_duyet, duyet_luc, trang_thai)
+    VALUES
+        (2025, N'Sửa chữa', 50000000, 1, GETDATE(), N'Đã duyệt'),
+        (2025, N'Bảo trì', 20000000, 1, GETDATE(), N'Đã duyệt'),
+        (2025, N'Mua mới', 200000000, 1, GETDATE(), N'Đã duyệt'),
+        (2025, N'Thay thế', 80000000, 1, GETDATE(), N'Đã duyệt'),
+        (2025, N'Phụ tùng', 15000000, 1, GETDATE(), N'Đã duyệt');
+END;
+GO
+
+IF NOT EXISTS (SELECT 1 FROM dbo.ThietBi)
+BEGIN
+    INSERT INTO dbo.ThietBi (
+        ma_code, ma_qr, ma_tai_san, ten_thiet_bi,
+        ma_danh_muc, ma_khu_vuc, ma_ncc,
+        thuong_hieu, so_model, so_serie,
+        so_luong, ngay_mua, gia_mua,
+        tuoi_tho_nam, gia_tri_con_lai,
+        ngay_bat_dau_bh, ngay_het_han_bh, nha_cung_cap_bh,
+        trang_thai, cap_do_uu_tien
+    ) VALUES
+    ('TB-001', 'QR-001', 'TS-001', N'Máy chạy bộ Life Fitness T5',
+      2, 1, 1, N'Life Fitness', 'T5', 'SN-LF-001',
+      1, '2022-01-15', 45000000, 7, 5000000,
+      '2022-01-15', '2025-01-15', N'Life Fitness VN',
+      N'Hoạt động', 1),
+
+    ('TB-002', 'QR-002', 'TS-002', N'Bộ tạ đĩa Olympic 20kg',
+      1, 2, 3, N'Hammer Strength', 'OS-20', 'SN-HS-002',
+      4, '2021-06-01', 8000000, 10, 500000,
+      '2021-06-01', '2023-06-01', N'Công ty ABC Sport',
+      N'Hoạt động', 2),
+
+    ('TB-003', 'QR-003', 'TS-003', N'Máy Smith Machine Technogym',
+      4, 4, 2, N'Technogym', 'SM-PRO', 'SN-TG-003',
+      1, '2020-03-20', 120000000, 10, 15000000,
+      '2020-03-20', '2023-03-20', N'Technogym Vietnam',
+      N'Đang sửa', 1),
+
+    ('TB-004', 'QR-004', 'TS-004', N'Xe đạp tập Spin Bike Pro',
+      2, 1, 2, N'Technogym', 'SPIN-100', 'SN-TG-004',
+      3, '2023-05-10', 18000000, 7, 2000000,
+      '2023-05-10', '2026-05-10', N'Technogym Vietnam',
+      N'Hoạt động', 2),
+
+    ('TB-005', 'QR-005', 'TS-005', N'Thảm yoga TPE 6mm',
+      3, 3, 3, N'Generic', 'YM-TPE', 'SN-GN-005',
+      10, '2023-01-01', 500000, 3, 50000,
+      NULL, NULL, NULL,
+      N'Hoạt động', 3);
+END;
+GO
+
+IF NOT EXISTS (SELECT 1 FROM dbo.DanhSachPhuTung)
+BEGIN
+    INSERT INTO dbo.DanhSachPhuTung
+        (ma_code, ten_phu_tung, don_vi, don_gia_nhap, nha_cung_cap_id)
+    VALUES
+        ('PT-001', N'Dây curoa máy chạy bộ', N'Cái', 350000, 1),
+        ('PT-002', N'Mỡ bôi trơn đa năng 500g', N'Hộp', 80000, 3),
+        ('PT-003', N'Vít inox M8x20', N'Cái', 2500, 3),
+        ('PT-004', N'Đai nhựa bọc tay vịn', N'Mét', 45000, 3),
+        ('PT-005', N'Bo mạch điều khiển tốc độ', N'Cái', 1200000, 1);
+END;
+GO
+
+IF NOT EXISTS (SELECT 1 FROM dbo.TonKhoPhuTung)
+BEGIN
+    INSERT INTO dbo.TonKhoPhuTung
+        (ma_phu_tung, so_luong_ton, so_luong_toi_thieu, vi_tri_luu_tru)
+    VALUES
+        (1, 5, 2, N'Kho A - Kệ 1'),
+        (2, 12, 3, N'Kho A - Kệ 2'),
+        (3, 50, 10, N'Kho A - Kệ 3'),
+        (4, 8, 5, N'Kho B - Kệ 1'),
+        (5, 1, 2, N'Kho B - Kệ 2');
+END;
+GO
+
+IF NOT EXISTS (SELECT 1 FROM dbo.CaiDatHeThong)
+BEGIN
+    INSERT INTO dbo.CaiDatHeThong (nhom, khoa, gia_tri, mo_ta) VALUES
+    ('he_thong', 'ten_phong_gym', N'Gym Center', N'Tên hiển thị của phòng gym'),
+    ('he_thong', 'dia_chi', N'123 Đường ABC, HCM', N'Địa chỉ phòng gym'),
+    ('he_thong', 'gio_mo_cua', N'06:00', N'Giờ mở cửa mặc định'),
+    ('he_thong', 'gio_dong_cua', N'22:00', N'Giờ đóng cửa mặc định'),
+    ('canh_bao', 'bao_hanh_truoc_ngay', N'30', N'Cảnh báo bảo hành trước X ngày'),
+    ('canh_bao', 'bao_tri_qua_han_ngay', N'0', N'Cảnh báo bảo trì khi quá hạn'),
+    ('canh_bao', 'de_nghi_thay_the_sau_so_lan_sua', N'5', N'Đề nghị thay thế sau số lần sửa trong 12 tháng'),
+    ('email', 'smtp_host', N'smtp.gmail.com', N'Mail server'),
+    ('email', 'smtp_port', N'587', N'SMTP port');
+END;
+GO
+
+-- ================================================================
+-- TỔNG KẾT
+-- ================================================================
+PRINT N'================================================================';
+PRINT N'[HOÀN THÀNH] GymEquipmentDB — PHIÊN BẢN CHỈ QUẢN LÝ THIẾT BỊ';
+PRINT N'';
+PRINT N'  Phạm vi hệ thống:';
+PRINT N'    + Quản lý thiết bị';
+PRINT N'    + Quản lý khu vực';
+PRINT N'    + Nhà cung cấp / hợp đồng';
+PRINT N'    + Bảo hành / bảo trì / sửa chữa';
+PRINT N'    + Phụ tùng / tồn kho';
+PRINT N'    + Kiểm kê';
+PRINT N'    + Khấu hao';
+PRINT N'    + Cảnh báo / thay thế / nhật ký';
+PRINT N'';
+PRINT N'  Không bao gồm:';
+PRINT N'    - Hội viên';
+PRINT N'    - Gói tập';
+PRINT N'    - Check-in / Check-out';
+PRINT N'    - Quản lý dịch vụ tập luyện';
+PRINT N'================================================================';
+GO
+
+USE GymEquipmentDB;
+GO
+
+-- 1. Xoá cái Trigger đổi trạng thái tự động theo Mức độ
+IF OBJECT_ID(N'dbo.TR_BaoHong_CapNhatThietBi', N'TR') IS NOT NULL
+    DROP TRIGGER dbo.TR_BaoHong_CapNhatThietBi;
+GO
+
+-- 2. Xoá quy tắc bóp nghẹt 'mức độ hỏng' vì chúng ta không thèm dùng mức độ nữa 
+ALTER TABLE dbo.BaoHong DROP CONSTRAINT CK__BaoHong__muc_do__0B91BA14;
+GO
+
+-- (Tuỳ chọn) Nếu có CHECK constraint khác về mức độ tạo trùng lắp, có thể chạy thêm thay vì tìm tên:
+-- DECLARE @ConstraintName nvarchar(200)
+-- SELECT @ConstraintName = Name FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID('dbo.BaoHong') AND definition LIKE '%Thấp%'
+-- IF @ConstraintName IS NOT NULL EXEC('ALTER TABLE dbo.BaoHong DROP CONSTRAINT ' + @ConstraintName)
+
+
+USE GymEquipmentDB;
+GO
+
+-- 1. Xoá quy tắc bóp nghẹt cũ (Ràng buộc Check cũ)
+ALTER TABLE dbo.NguoiDung DROP CONSTRAINT CK__NguoiDung__vai_t__38996AB5;
+GO
+
+-- 2. Có thể update dữ liệu thoải mái bây giờ
+UPDATE dbo.NguoiDung 
+SET vai_tro = N'CHỦ' 
+WHERE vai_tro IN (N'QUẢN LÝ', N'QUẢN TRỊ');
+
+UPDATE dbo.NguoiDung 
+SET vai_tro = N'CHỦ' 
+WHERE email = 'thicongnghe19@gmail.com';
+GO
+
+-- 3. Tạo lại ràng buộc chuẩn (Chỉ chấp nhận 3 vai trò)
+ALTER TABLE dbo.NguoiDung ADD CONSTRAINT CK_NguoiDung_VaiTro_New 
+CHECK (vai_tro IN (N'CHỦ', N'NHÂN VIÊN', N'HỘI VIÊN'));
+GO
+
+-- 4. Xem kết quả
+SELECT ma_nguoi_dung, ho_ten, email, vai_tro FROM dbo.NguoiDung;
+
+
+USE GymEquipmentDB;
+GO
+
+-- 1. Bẻ gãy (xoá) khoá ngoại cũ đang trỏ nhầm vào HoSoNhanVien
+-- (Tên khoá ngoại này lấy đúng y xì từ log lỗi bạn vừa gửi)
+ALTER TABLE dbo.KhuVuc DROP CONSTRAINT FK__KhuVuc__nguoi_ph__4316F928;
+GO
+
+-- 2. Thiết lập khoá ngoại mới trỏ thẳng vào bảng gốc NguoiDung
+ALTER TABLE dbo.KhuVuc ADD CONSTRAINT FK_KhuVuc_NguoiPhuTrach 
+FOREIGN KEY (nguoi_phu_trach) REFERENCES dbo.NguoiDung(ma_nguoi_dung);
+GO
+
+---------------------------------------------------------
+-- Bảng: LichSuThaoTac (Lưu trữ nhật ký hệ thống - TB-22)
+---------------------------------------------------------
+CREATE TABLE dbo.LichSuThaoTac (
+    ma_lich_su      INT IDENTITY(1,1) PRIMARY KEY,
+    ma_nguoi_dung   INT NULL,
+    hanh_dong       NVARCHAR(100) NOT NULL,
+    mo_ta           NVARCHAR(MAX) NULL,
+    bang_lien_quan  VARCHAR(100) NULL,
+    id_lien_quan    INT NULL,
+    thoi_gian       DATETIME DEFAULT GETDATE(),
+    FOREIGN KEY (ma_nguoi_dung) REFERENCES dbo.NguoiDung(ma_nguoi_dung)
+);
+GO

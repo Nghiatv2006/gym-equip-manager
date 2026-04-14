@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
+      lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Danh sách thiết bị - GymEquip</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/main.css}">
+</head>
+<body>
+
+<div th:replace="~{fragments/sidebar :: sidebar('thietbi')}"></div>
+
+<main class="main-content" id="mainContent">
+
+    <div th:replace="~{fragments/topbar :: topbar('Danh sách thiết bị', 'Quản lý và theo dõi toàn bộ thiết bị phòng gym')}"></div>
+
+    <!-- Flash messages -->
+    <div th:if="${success}" class="alert alert-success alert-dismissible fade show rounded-3 mb-4">
+        <i class="fas fa-check-circle me-2"></i><span th:text="${success}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show rounded-3 mb-4">
+        <i class="fas fa-exclamation-circle me-2"></i><span th:text="${error}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <!-- ── FILTER BAR ─────────────────────────────────── -->
+
+    <style>@keyframes spin { to { transform:rotate(360deg); } }</style>
+
+    <div class="card-box mb-4">
+        <div class="p-3">
+            <form method="get" action="/thietbi" id="filterForm">
+                <div class="row g-2 align-items-end">
+                    <!-- Tìm theo tên -->
+                    <div class="col-md-4">
+                        <label class="form-label">
+                            <i class="fas fa-search me-1 text-muted"></i>Tìm thiết bị
+                        </label>
+                        <input type="text" name="tenThietBi" id="inputTen"
+                               class="form-control form-control-sm"
+                               placeholder="Nhập tên thiết bị..."
+                               th:value="${filterTen}"
+                               autocomplete="off">
+                    </div>
+                    <!-- Lọc trạng thái -->
+                    <div class="col-md-3">
+                        <label class="form-label">Trạng thái</label>
+                        <select name="trangThai" id="selectTrangThai" class="form-select form-select-sm">
+                            <option value="">Tất cả trạng thái</option>
+                            <option th:each="tt : ${ {'Hoạt động','Hỏng','Đang sửa','Ngừng dùng'} }"
+                                    th:value="${tt}" th:text="${tt}"
+                                    th:selected="${tt == filterTrangThai}">Trạng thái</option>
+                        </select>
+                    </div>
+                    <!-- Lọc khu vực -->
+                    <div class="col-md-3">
+                        <label class="form-label">Khu vực</label>
+                        <select name="maKhuVuc" id="selectKhuVuc" class="form-select form-select-sm">
+                            <option value="">Tất cả khu vực</option>
+                            <option th:each="kv : ${dsKhuVuc}"
+                                    th:value="${kv.maKhuVuc}" th:text="${kv.tenKhuVuc}"
+                                    th:selected="${kv.maKhuVuc == filterKhuVuc}">Khu vực</option>
+                        </select>
+                    </div>
+                    <!-- Xoá lọc + Thêm -->
+                    <div class="col-md-2 d-flex gap-2">
+                        <a href="/thietbi" class="btn btn-outline-secondary btn-sm flex-fill" title="Xoá bộ lọc">
+                            <i class="fas fa-redo"></i>
+                        </a>
+                        <a href="/thietbi/them" class="btn btn-accent btn-sm flex-fill"
+                           sec:authorize="hasRole('CHU')" title="Thêm thiết bị">
+                            <i class="fas fa-plus"></i>
+                        </a>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ── BẢNG THIẾT BỊ ─────────────────────────────── -->
+    <div class="card-box" style="position: relative; min-height: 250px;">
+        
+        <!-- Loading Overlay (Chỉ che phần bảng) -->
+        <div id="loadingOverlay" style="
+            display:none; position:absolute; top:0; left:0; right:0; bottom:0;
+            background:rgba(255,255,255,0.6); backdrop-filter:blur(2px);
+            z-index:10; flex-direction:column;
+            align-items:center; justify-content:center; gap:12px;">
+            <div style="
+                width:40px; height:40px; border-radius:50%;
+                border:4px solid #EBF5FB; border-top-color:var(--primary);
+                animation:spin 0.7s linear infinite"></div>
+            <div style="color:var(--primary);font-weight:600;font-size:0.9rem">Đang tải xuống...</div>
+        </div>
+
+        <div class="card-header-custom">
+            <h6 class="mb-0 fw-bold">
+                <i class="fas fa-list me-2 text-primary" style="color:var(--primary)!important"></i>
+                Thiết bị
+                <span class="badge ms-2" style="background:var(--primary-light);color:var(--primary)"
+                      th:text="${#lists.size(dsThietBi)}">0</span>
+            </h6>
+        </div>
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Mã / Tên thiết bị</th>
+                        <th>Danh mục</th>
+                        <th>Khu vực</th>
+                        <th>Trạng thái</th>
+                        <th>Ngày mua</th>
+                        <th>Ưu tiên</th>
+                        <th class="text-center">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:if="${#lists.isEmpty(dsThietBi)}">
+                        <td colspan="8" class="text-center py-5 text-muted">
+                            <i class="fas fa-box-open fa-2x mb-2 d-block"></i>
+                            Chưa có thiết bị nào. <a href="/thietbi/them">Thêm ngay</a>
+                        </td>
+                    </tr>
+                    <tr th:each="tb, i : ${dsThietBi}">
+                        <td class="text-muted" style="font-size:0.8rem" th:text="${i.count}">1</td>
+                        <td>
+                            <div class="fw-semibold" th:text="${tb.tenThietBi}">Tên thiết bị</div>
+                            <small class="text-muted font-monospace" th:text="${tb.maCode}">MA001</small>
+                        </td>
+                        <td th:text="${tb.danhMuc?.tenDanhMuc ?: '—'}">Danh mục</td>
+                        <td th:text="${tb.khuVuc?.tenKhuVuc ?: '—'}">Khu vực</td>
+                        <td>
+                            <span class="badge-status"
+                                  th:text="${tb.trangThai}"
+                                  th:classappend="${tb.trangThai == 'Hoạt động'} ? ' badge-hd' :
+                                                  (${tb.trangThai == 'Hỏng'} ? ' badge-hong' :
+                                                  (${tb.trangThai == 'Đang sửa'} ? ' badge-sua' :
+                                                  (${tb.trangThai == 'Ngừng dùng'} ? ' badge-ngung' : ' badge-cho')))">
+                            </span>
+                        </td>
+                        <td th:text="${tb.ngayMua != null ? #temporals.format(tb.ngayMua,'dd/MM/yyyy') : '—'}">—</td>
+                        <td>
+                            <span th:if="${tb.capDoUuTien == 1}" class="badge-status badge-hong">Cao</span>
+                            <span th:if="${tb.capDoUuTien == 2}" class="badge-status badge-sua">TB</span>
+                            <span th:if="${tb.capDoUuTien == 3}" class="badge-status badge-hd">Thấp</span>
+                        </td>
+                        <td class="text-center">
+                            <div class="d-flex gap-1 justify-content-center">
+                                <!-- Sửa (Chủ) -->
+                                <a th:href="@{/thietbi/sua/{id}(id=${tb.maThietBi})}"
+                                   sec:authorize="hasRole('CHU')"
+                                   class="action-btn action-edit" title="Sửa">
+                                    <i class="fas fa-edit"></i>
+                                </a>
+                                <!-- Báo hỏng (All) -->
+                                <a th:href="@{/thietbi/baohong/{id}(id=${tb.maThietBi})}"
+                                   class="action-btn action-alert" title="Báo hỏng">
+                                    <i class="fas fa-exclamation-triangle"></i>
+                                </a>
+                                <!-- Xoá (Chủ) -->
+                                <form th:action="@{/thietbi/xoa/{id}(id=${tb.maThietBi})}"
+                                      method="post" style="display:inline"
+                                      sec:authorize="hasRole('CHU')"
+                                      onsubmit="return confirm('Xoá thiết bị ' + this.dataset.ten + '?')"
+                                      th:data-ten="${tb.tenThietBi}">
+                                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                                    <button type="submit" class="action-btn action-delete" title="Xoá">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // ── Sidebar toggle ──────────────────────────────────
+    const sidebar     = document.getElementById('sidebar');
+    const mainContent = document.getElementById('mainContent');
+    document.getElementById('sidebarToggle').addEventListener('click', () => {
+        sidebar.classList.toggle('collapsed');
+        mainContent.classList.toggle('expanded');
+    });
+
+    // ── Auto-search với debounce 1.5s ──────────────────
+    const overlay  = document.getElementById('loadingOverlay');
+    const form     = document.getElementById('filterForm');
+    const inputs   = [
+        document.getElementById('inputTen'),
+        document.getElementById('selectTrangThai'),
+        document.getElementById('selectKhuVuc')
+    ];
+
+    let debounceTimer = null;
+
+    function triggerSearch() {
+        // Hiện overlay ngay lập tức
+        overlay.style.display = 'flex';
+
+        // Huỷ timer cũ nếu đang có
+        clearTimeout(debounceTimer);
+
+        // Sau 1.5s mới thực sự submit
+        debounceTimer = setTimeout(() => {
+            form.submit();
+        }, 1500);
+    }
+
+    // Lắng nghe: input (text) và change (select)
+    inputs[0].addEventListener('input',  triggerSearch);
+    inputs[1].addEventListener('change', triggerSearch);
+    inputs[2].addEventListener('change', triggerSearch);
+
+    // Ẩn overlay nếu page load xong (khi quay lại từ submit)
+    window.addEventListener('pageshow', () => {
+        overlay.style.display = 'none';
+    });
+</script>
+</body>
+</html>
