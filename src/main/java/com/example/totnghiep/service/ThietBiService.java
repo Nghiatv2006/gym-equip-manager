@@ -57,6 +57,12 @@ public class ThietBiService {
         return baoHongRepository.findGanDay(PageRequest.of(0, 5));
     }
 
+    /** TB-30: Danh sách báo hỏng mà một người dùng đã gửi */
+    @Transactional(readOnly = true)
+    public List<BaoHong> getBaoHongCuaNguoi(Integer nguoiBao) {
+        return baoHongRepository.findByNguoiBaoOrderByThoiGianBaoDesc(nguoiBao);
+    }
+
     // ── CRUD THIẾT BỊ ─────────────────────────────────────────────────
 
     @Transactional(readOnly = true)

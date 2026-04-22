@@ -45,3 +45,4 @@ TB-43	Hệ thống	Hệ thống	Hệ thống tự sinh đề xuất thay thiết
 TB-44	Hệ thống	Quản lý	Quản lý và duyệt đề xuất thay thiết bị (Approved / Rejected / Deferred) kèm ghi chú	Ra quyết định thay thế có kiểm soát	2	Medium
 TB-45	Hệ thống	Hệ thống	Hiển thị thời gian cập nhật trạng thái gần nhất trên mỗi thiết bị	Tăng độ tin cậy thông tin	3	Low
 TB-46	Hệ thống	Quản lý	Thiết lập cảnh báo dữ liệu bất thường: thiết bị có trạng thái mâu thuẫn với lịch sử kiểm kê	Giảm rủi ro sai sót dữ liệu	3	Low
+TB-47	Quản lý nhân viên	Quản lý	Xem danh sách hội viên và trang chủ riêng cho hội viên sau đăng nhập	Quản lý hội viên tập trung; hội viên biết nơi để vào sau khi đăng nhập	2	Medium

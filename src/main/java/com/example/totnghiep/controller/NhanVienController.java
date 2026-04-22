@@ -48,13 +48,25 @@ public class NhanVienController {
                            BindingResult br,
                            RedirectAttributes ra,
                            Model model) {
+        // Kiểm tra vai trò được chọn từ tab
+        if (dto.getVaiTro() == null || dto.getVaiTro().isBlank()) {
+            model.addAttribute("error", "Vui lòng chọn vai trò cho tài khoản này!");
+            model.addAttribute("activePage", "nhanvien");
+            return "nhanvien/form";
+        }
         if (br.hasErrors()) {
             model.addAttribute("activePage", "nhanvien");
             return "nhanvien/form";
         }
         try {
             nhanVienService.save(dto);
-            ra.addFlashAttribute("success", "Đã thêm mới nhân viên thành công!");
+            String vaiTro = dto.getVaiTro();
+            String label  = switch (vaiTro) {
+                case "HỘI VIÊN" -> "hội viên";
+                case "CHỦ"      -> "tài khoản quản lý";
+                default         -> "nhân viên";
+            };
+            ra.addFlashAttribute("success", "Đã thêm " + label + " thành công!");
             return "redirect:/nhanvien";
         } catch (IllegalArgumentException ex) {
             model.addAttribute("error", ex.getMessage());
@@ -105,4 +117,24 @@ public class NhanVienController {
         }
         return "redirect:/nhanvien";
     }
+
+    // ── TB-33: Theo dõi hoạt động báo hỏng ───────────────────────────
+    @GetMapping("/hoatdong")
+    public String hoatDong(Model model) {
+        model.addAttribute("dsHoatDong", nhanVienService.getHoatDong());
+        model.addAttribute("activePage", "nhanvien");
+        return "nhanvien/hoatdong";
+    }
+
+    // ── Danh sách Hội viên (tách trang riêng) ────────────────────────
+    @GetMapping("/hoivien")
+    public String hoiVienList(@RequestParam(required = false, defaultValue = "") String keyword,
+                              Model model) {
+        model.addAttribute("dsHoiVien", nhanVienService.searchHoiVien(keyword));
+        model.addAttribute("activePage", "hoivien");
+        model.addAttribute("paramKeyword", keyword);
+        return "nhanvien/hoivien-list";
+    }
 }
+
+

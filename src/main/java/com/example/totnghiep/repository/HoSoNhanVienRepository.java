@@ -25,4 +25,8 @@ public interface HoSoNhanVienRepository extends JpaRepository<HoSoNhanVien, Inte
     List<HoSoNhanVien> searchNhanVien(@Param("keyword") String keyword, 
                                       @Param("caLam") String caLam, 
                                       @Param("chucVu") String chucVu);
+
+    /** Lọc nhân sự theo vai trò — dùng cho trang quản lý Hội viên */
+    List<HoSoNhanVien> findByNguoiDung_VaiTroOrderByMaNhanVienDesc(String vaiTro);
 }
+

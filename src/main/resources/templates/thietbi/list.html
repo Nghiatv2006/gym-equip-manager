@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
       xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
       lang="vi">
@@ -144,7 +144,16 @@
                                                   (${tb.trangThai == 'Đang sửa'} ? ' badge-sua' :
                                                   (${tb.trangThai == 'Ngừng dùng'} ? ' badge-ngung' : ' badge-cho')))">
                             </span>
+                            <!-- TB-45: Thời gian cập nhật gần nhất -->
+                            <div th:if="${tb.thoiGianCapNhat != null}"
+                                 class="text-muted mt-1"
+                                 style="font-size:0.72rem;"
+                                 th:title="${'Cập nhật: ' + #temporals.format(tb.thoiGianCapNhat, 'dd/MM/yyyy HH:mm')}">
+                                <i class="fas fa-clock" style="font-size:0.65rem"></i>
+                                <span th:text="${#temporals.format(tb.thoiGianCapNhat, 'dd/MM HH:mm')}"></span>
+                            </div>
                         </td>
+
                         <td th:text="${tb.ngayMua != null ? #temporals.format(tb.ngayMua,'dd/MM/yyyy') : '—'}">—</td>
                         <td>
                             <span th:if="${tb.capDoUuTien == 1}" class="badge-status badge-hong">Cao</span>
@@ -159,9 +168,16 @@
                                    class="action-btn action-edit" title="Sửa">
                                     <i class="fas fa-edit"></i>
                                 </a>
-                                <!-- Báo hỏng (All) -->
-                                <a th:href="@{/thietbi/baohong/{id}(id=${tb.maThietBi})}"
+                                <!-- TB-19: Hội viên → form đơn giản -->
+                                <a th:href="@{/thietbi/baohong-hoivien/{id}(id=${tb.maThietBi})}"
+                                   sec:authorize="hasRole('HOI_VIEN')"
                                    class="action-btn action-alert" title="Báo hỏng">
+                                    <i class="fas fa-exclamation-triangle"></i>
+                                </a>
+                                <!-- CHỦ/Nhân viên → form đầy đủ -->
+                                <a th:href="@{/thietbi/baohong/{id}(id=${tb.maThietBi})}"
+                                   sec:authorize="hasAnyRole('CHU','NHAN_VIEN')"
+                                   class="action-btn action-alert" title="Cập nhật trạng thái">
                                     <i class="fas fa-exclamation-triangle"></i>
                                 </a>
                                 <!-- Xoá (Chủ) -->

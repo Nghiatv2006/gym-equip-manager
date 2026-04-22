@@ -218,4 +218,48 @@ public class ThietBiController {
         ra.addFlashAttribute("success", "Đã gửi báo hỏng / cập nhật trạng thái thành công!");
         return "redirect:/thietbi";
     }
+
+    // ── TB-19: Hội viên báo hỏng (form đơn giản) ─────────────────────
+    @GetMapping("/baohong-hoivien/{id}")
+
+    public String baohongHoiVienForm(@PathVariable Integer id, Model model) {
+        ThietBi th = thietBiService.findById(id);
+        BaoHongFormDto dto = new BaoHongFormDto();
+        dto.setMaThietBi(id);
+        model.addAttribute("thietBi", th);
+        model.addAttribute("dto", dto);
+        return "thietbi/baohong-hoivien-form";
+    }
+
+    @PostMapping("/baohong-hoivien")
+    public String baohongHoiVien(@Valid @ModelAttribute("dto") BaoHongFormDto dto,
+                                 BindingResult br,
+                                 org.springframework.security.core.Authentication auth,
+                                 RedirectAttributes ra,
+                                 Model model) {
+        ThietBi th = thietBiService.findById(dto.getMaThietBi());
+        if (br.hasErrors()) {
+            model.addAttribute("thietBi", th);
+            return "thietbi/baohong-hoivien-form";
+        }
+        // Hội viên chỉ có thể báo "Hỏng" — không tự chọn trạng thái
+        dto.setMucDo("Hỏng");
+        NguoiDung currentUser = getCurrentUser(auth);
+        Integer nguoiBao = (currentUser != null) ? currentUser.getMaNguoiDung() : null;
+        thietBiService.baohong(dto, nguoiBao);
+        ra.addFlashAttribute("success", "Đã gửi báo hỏng! Ban quản lý sẽ xử lý sớm nhất có thể.");
+        return "redirect:/thietbi";
+    }
+
+    // ── TB-30: Xem báo hỏng do mình gửi ──────────────────────────────
+    @GetMapping("/bao-cua-toi")
+    public String baoCuaToi(org.springframework.security.core.Authentication auth, Model model) {
+        NguoiDung currentUser = getCurrentUser(auth);
+        if (currentUser == null) return "redirect:/login";
+
+        model.addAttribute("dsBaoHong",
+            thietBiService.getBaoHongCuaNguoi(currentUser.getMaNguoiDung()));
+        return "thietbi/baohong-cua-toi";
+    }
 }
+

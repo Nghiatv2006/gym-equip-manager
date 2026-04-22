@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity6"
+      lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trang chủ hội viên - GymEquip</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/main.css}">
+    <style>
+        .stat-card {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 1.4rem 1.6rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            border: 1px solid var(--border);
+            transition: transform .15s, box-shadow .15s;
+        }
+        .stat-card:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,.08); }
+        .stat-icon {
+            width: 52px; height: 52px; border-radius: 14px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.4rem; flex-shrink: 0;
+        }
+        .stat-value { font-size: 1.8rem; font-weight: 800; line-height: 1; }
+        .stat-label { font-size: .82rem; color: var(--text-muted); margin-top: 2px; }
+        .welcome-banner {
+            background: linear-gradient(135deg, var(--primary) 0%, #1a5276 100%);
+            border-radius: 18px;
+            padding: 2rem;
+            color: white;
+            margin-bottom: 1.5rem;
+        }
+        .device-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 1rem 1.2rem;
+            transition: transform .15s, box-shadow .15s;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        .device-card:hover { transform: translateY(-2px); box-shadow: 0 4px 14px rgba(0,0,0,.07); }
+    </style>
+</head>
+<body>
+
+<div th:replace="~{fragments/sidebar :: sidebar('hoivien-home')}"></div>
+
+<main class="main-content" id="mainContent">
+
+    <div th:replace="~{fragments/topbar :: topbar('Trang chủ', 'Chào mừng đến với GymEquip')}"></div>
+
+    <!-- Flash -->
+    <div th:if="${success}" class="alert alert-success alert-dismissible fade show rounded-3 mb-4">
+        <i class="fas fa-check-circle me-2"></i><span th:text="${success}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <!-- Welcome banner -->
+    <div class="welcome-banner">
+        <div class="d-flex align-items-center gap-3">
+            <div style="width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.2);
+                        display:flex;align-items:center;justify-content:center;font-size:1.6rem">
+                🏋️
+            </div>
+            <div>
+                <div style="font-size:1.3rem;font-weight:700">
+                    Xin chào,
+                    <span th:text="${currentUserInfo?.hoTen ?: 'Hội viên'}">Hội viên</span>!
+                </div>
+                <div style="opacity:.8;font-size:.9rem;margin-top:3px">
+                    Theo dõi trạng thái thiết bị và báo ngay khi gặp sự cố để được xử lý nhanh nhất.
+                </div>
+            </div>
+            <div class="ms-auto text-end" style="opacity:.7;font-size:.8rem">
+                <i class="fas fa-id-badge me-1"></i>
+                <span th:text="${currentUserInfo?.email ?: ''}"></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Thống kê nhanh -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-4">
+            <div class="stat-card">
+                <div class="stat-icon" style="background:#ebf5fb;color:#2980b9">
+                    <i class="fas fa-dumbbell"></i>
+                </div>
+                <div>
+                    <div class="stat-value" th:text="${tongThietBi}">0</div>
+                    <div class="stat-label">Tổng thiết bị</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4">
+            <div class="stat-card">
+                <div class="stat-icon" style="background:#eafaf1;color:#1e8449">
+                    <i class="fas fa-check-circle"></i>
+                </div>
+                <div>
+                    <div class="stat-value" th:text="${thietBiHoatDong}">0</div>
+                    <div class="stat-label">Đang hoạt động</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4">
+            <div class="stat-card">
+                <div class="stat-icon" style="background:#fef9e7;color:#d68910">
+                    <i class="fas fa-exclamation-triangle"></i>
+                </div>
+                <div>
+                    <div class="stat-value" th:text="${thietBiCanChuY}">0</div>
+                    <div class="stat-label">Cần chú ý</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Danh sách thiết bị -->
+    <div class="card-box">
+        <div class="card-header-custom d-flex align-items-center justify-content-between">
+            <h6 class="mb-0 fw-bold">
+                <i class="fas fa-dumbbell me-2" style="color:var(--primary)"></i>
+                Thiết bị phòng gym
+            </h6>
+            <span class="text-muted" style="font-size:.8rem">
+                Nhấn <i class="fas fa-exclamation-triangle text-warning"></i> để báo hỏng
+            </span>
+        </div>
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead>
+                    <tr>
+                        <th>Tên thiết bị</th>
+                        <th>Khu vực</th>
+                        <th>Trạng thái</th>
+                        <th>Cập nhật</th>
+                        <th class="text-center">Báo hỏng</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:if="${#lists.isEmpty(dsThietBi)}">
+                        <td colspan="5" class="text-center py-4 text-muted">Chưa có thiết bị nào.</td>
+                    </tr>
+                    <tr th:each="tb : ${dsThietBi}">
+                        <td>
+                            <div class="fw-semibold" th:text="${tb.tenThietBi}">Tên</div>
+                            <small class="text-muted font-monospace" th:text="${tb.maCode}"></small>
+                        </td>
+                        <td th:text="${tb.khuVuc?.tenKhuVuc ?: '—'}" class="text-muted"></td>
+                        <td>
+                            <span class="badge-status"
+                                  th:text="${tb.trangThai}"
+                                  th:classappend="${tb.trangThai == 'Hoạt động'} ? ' badge-hd' :
+                                                 (${tb.trangThai == 'Hỏng'} ? ' badge-hong' :
+                                                 (${tb.trangThai == 'Đang sửa'} ? ' badge-sua' : ' badge-ngung'))">
+                            </span>
+                        </td>
+                        <td class="text-muted" style="font-size:.8rem"
+                            th:text="${tb.thoiGianCapNhat != null ? #temporals.format(tb.thoiGianCapNhat,'dd/MM HH:mm') : '—'}">
+                            —
+                        </td>
+                        <td class="text-center">
+                            <!-- Chỉ cho báo hỏng khi thiết bị đang Hoạt động -->
+                            <a th:if="${tb.trangThai == 'Hoạt động'}"
+                               th:href="@{/thietbi/baohong-hoivien/{id}(id=${tb.maThietBi})}"
+                               class="action-btn action-alert" title="Báo hỏng thiết bị này">
+                                <i class="fas fa-exclamation-triangle"></i>
+                            </a>
+                            <span th:unless="${tb.trangThai == 'Hoạt động'}"
+                                  class="text-muted" style="font-size:.8rem">—</span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Nút xem lịch sử báo hỏng cá nhân -->
+    <div class="mt-3 text-center">
+        <a href="/thietbi/bao-cua-toi" class="btn btn-outline-primary">
+            <i class="fas fa-history me-2"></i>Xem lịch sử báo hỏng của tôi
+        </a>
+    </div>
+
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    document.getElementById('sidebarToggle').addEventListener('click', () => {
+        document.getElementById('sidebar').classList.toggle('collapsed');
+        document.getElementById('mainContent').classList.toggle('expanded');
+    });
+</script>
+</body>
+</html>

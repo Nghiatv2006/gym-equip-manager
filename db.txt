@@ -1,4 +1,4 @@
--- ================================================================
+﻿-- ================================================================
 --  GymEquipmentDB — PHIÊN BẢN CHUYÊN QUẢN LÝ THIẾT BỊ PHÒNG GYM
 --  Bản tinh gọn theo đúng yêu cầu:
 --    - CHỈ quản lý thiết bị phòng gym
@@ -36,7 +36,7 @@ BEGIN
         email           VARCHAR(100) UNIQUE,
         mat_khau_hash   VARCHAR(255),
         vai_tro         NVARCHAR(30) NOT NULL
-                          CHECK (vai_tro IN (N'QUẢN TRỊ', N'QUẢN LÝ', N'NHÂN VIÊN')),
+                          CHECK (vai_tro IN (N'CHỦ', N'NHÂN VIÊN', N'HỘI VIÊN')),
         anh_dai_dien    VARCHAR(500) NULL,
         ngay_sinh       DATE NULL,
         gioi_tinh       NVARCHAR(10) NULL
@@ -81,7 +81,7 @@ BEGIN
         suc_chua        INT NULL,
         nguoi_phu_trach INT NULL,
         mo_ta           NVARCHAR(300) NULL,
-        FOREIGN KEY (nguoi_phu_trach) REFERENCES dbo.HoSoNhanVien(ma_nhan_vien)
+        FOREIGN KEY (nguoi_phu_trach) REFERENCES dbo.NguoiDung(ma_nguoi_dung)
     );
     PRINT N'[OK] Tạo bảng KhuVuc';
 END;
@@ -295,9 +295,6 @@ BEGIN
         ma_bao_hong     INT IDENTITY(1,1) PRIMARY KEY,
         ma_thiet_bi     INT NOT NULL,
         nguoi_bao       INT NULL,
-        muc_do          NVARCHAR(20) DEFAULT N'Trung bình'
-                          CHECK (muc_do IN (
-                            N'Thấp', N'Trung bình', N'Cao', N'Nghiêm trọng')),
         mo_ta           NVARCHAR(MAX) NOT NULL,
         thoi_gian_bao   DATETIME DEFAULT GETDATE(),
         trang_thai      NVARCHAR(50) DEFAULT N'Chờ xử lý'
@@ -778,8 +775,7 @@ SELECT
     AVG(CASE WHEN bh.giao_luc IS NOT NULL AND bh.giai_quyet_luc IS NOT NULL
              THEN CAST(DATEDIFF(MINUTE, bh.giao_luc, bh.giai_quyet_luc) AS FLOAT) / 60.0
              ELSE NULL END) AS gio_xu_ly_tb,
-    SUM(CASE WHEN bh.muc_do = N''Nghiêm trọng''
-              AND bh.trang_thai IN (N''Đã giải quyết'', N''Đã đóng'') THEN 1 ELSE 0 END) AS xu_ly_nghiem_trong
+    SUM(CASE WHEN bh.trang_thai IN (N''Đã giải quyết'', N''Đã đóng'') THEN 1 ELSE 0 END) AS xu_ly_nghiem_trong
 FROM dbo.HoSoNhanVien nv
 JOIN dbo.NguoiDung nd ON nd.ma_nguoi_dung = nv.ma_nhan_vien
 LEFT JOIN dbo.BaoHong bh ON bh.nguoi_phan_cong = nv.ma_nhan_vien
@@ -1014,27 +1010,6 @@ GO
 -- PHẦN 15: TRIGGERS
 -- ================================================================
 
-IF OBJECT_ID(N'dbo.TR_BaoHong_CapNhatThietBi', N'TR') IS NOT NULL
-    DROP TRIGGER dbo.TR_BaoHong_CapNhatThietBi;
-GO
-
-CREATE TRIGGER dbo.TR_BaoHong_CapNhatThietBi
-ON dbo.BaoHong
-AFTER INSERT
-AS
-BEGIN
-    SET NOCOUNT ON;
-
-    UPDATE tb
-    SET trang_thai = N'Hỏng',
-        thoi_gian_cap_nhat = GETDATE()
-    FROM dbo.ThietBi tb
-    JOIN inserted i ON i.ma_thiet_bi = tb.ma_thiet_bi
-    WHERE i.muc_do IN (N'Cao', N'Nghiêm trọng')
-      AND tb.trang_thai = N'Hoạt động';
-END;
-GO
-
 IF OBJECT_ID(N'dbo.TR_SuDungPhuTung_TruTonKho', N'TR') IS NOT NULL
     DROP TRIGGER dbo.TR_SuDungPhuTung_TruTonKho;
 GO
@@ -1097,6 +1072,18 @@ BEGIN
 END;
 GO
 
+IF NOT EXISTS (SELECT 1 FROM dbo.NguoiDung)
+BEGIN
+    INSERT INTO dbo.NguoiDung
+        (ho_ten, so_dien_thoai, email, vai_tro, gioi_tinh)
+    VALUES
+        (N'Nguyễn Văn Quản Lý', '0901111111', 'manager@gym.vn', N'CHỦ', N'Nam'),
+        (N'Trần Thị Nhân Viên', '0902222222', 'staff1@gym.vn', N'NHÂN VIÊN', N'Nữ'),
+        (N'Admin Hệ Thống', '0900000000', 'admin@gym.vn', N'CHỦ', N'Nam'),
+        (N'Phạm Thị Kỹ Thuật', '0904444444', 'kythuat@gym.vn', N'NHÂN VIÊN', N'Nữ');
+END;
+GO
+
 IF NOT EXISTS (SELECT 1 FROM dbo.NhaCungCap)
 BEGIN
     INSERT INTO dbo.NhaCungCap
@@ -1106,18 +1093,6 @@ BEGIN
         (N'Technogym Vietnam', N'Trần Thị Bình', '0907654321', 'info@technogym.vn', N'Bán hàng', 5),
         (N'Công ty ABC Sport', N'Lê Văn Cường', '0912345678', 'abc@sport.vn', N'Bán hàng', 4),
         (N'Dịch vụ sửa chữa XYZ', N'Phạm Văn Dũng', '0923456789', 'xyz@repair.vn', N'Bảo trì', 3);
-END;
-GO
-
-IF NOT EXISTS (SELECT 1 FROM dbo.NguoiDung)
-BEGIN
-    INSERT INTO dbo.NguoiDung
-        (ho_ten, so_dien_thoai, email, vai_tro, gioi_tinh)
-    VALUES
-        (N'Nguyễn Văn Quản Lý', '0901111111', 'manager@gym.vn', N'QUẢN LÝ', N'Nam'),
-        (N'Trần Thị Nhân Viên', '0902222222', 'staff1@gym.vn', N'NHÂN VIÊN', N'Nữ'),
-        (N'Admin Hệ Thống', '0900000000', 'admin@gym.vn', N'QUẢN TRỊ', N'Nam'),
-        (N'Phạm Thị Kỹ Thuật', '0904444444', 'kythuat@gym.vn', N'NHÂN VIÊN', N'Nữ');
 END;
 GO
 
@@ -1258,69 +1233,10 @@ GO
 -- TỔNG KẾT
 -- ================================================================
 PRINT N'================================================================';
-PRINT N'[HOÀN THÀNH] GymEquipmentDB — PHIÊN BẢN CHỈ QUẢN LÝ THIẾT BỊ';
-PRINT N'';
-PRINT N'  Phạm vi hệ thống:';
-PRINT N'    + Quản lý thiết bị';
-PRINT N'    + Quản lý khu vực';
-PRINT N'    + Nhà cung cấp / hợp đồng';
-PRINT N'    + Bảo hành / bảo trì / sửa chữa';
-PRINT N'    + Phụ tùng / tồn kho';
-PRINT N'    + Kiểm kê';
-PRINT N'    + Khấu hao';
-PRINT N'    + Cảnh báo / thay thế / nhật ký';
-PRINT N'';
-PRINT N'  Không bao gồm:';
-PRINT N'    - Hội viên';
-PRINT N'    - Gói tập';
-PRINT N'    - Check-in / Check-out';
-PRINT N'    - Quản lý dịch vụ tập luyện';
+PRINT N'[HOÀN THÀNH] GymEquipmentDB — Phiên bản chuẩn';
+PRINT N'  vai_tro hợp lệ : CHỦ | NHÂN VIÊN | HỘI VIÊN';
 PRINT N'================================================================';
 GO
-
-USE GymEquipmentDB;
-GO
-
--- 1. Xoá cái Trigger đổi trạng thái tự động theo Mức độ
-IF OBJECT_ID(N'dbo.TR_BaoHong_CapNhatThietBi', N'TR') IS NOT NULL
-    DROP TRIGGER dbo.TR_BaoHong_CapNhatThietBi;
-GO
-
--- 2. Xoá quy tắc bóp nghẹt 'mức độ hỏng' vì chúng ta không thèm dùng mức độ nữa 
-ALTER TABLE dbo.BaoHong DROP CONSTRAINT CK__BaoHong__muc_do__0B91BA14;
-GO
-
--- (Tuỳ chọn) Nếu có CHECK constraint khác về mức độ tạo trùng lắp, có thể chạy thêm thay vì tìm tên:
--- DECLARE @ConstraintName nvarchar(200)
--- SELECT @ConstraintName = Name FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID('dbo.BaoHong') AND definition LIKE '%Thấp%'
--- IF @ConstraintName IS NOT NULL EXEC('ALTER TABLE dbo.BaoHong DROP CONSTRAINT ' + @ConstraintName)
-
-
-USE GymEquipmentDB;
-GO
-
--- 1. Xoá quy tắc bóp nghẹt cũ (Ràng buộc Check cũ)
-ALTER TABLE dbo.NguoiDung DROP CONSTRAINT CK__NguoiDung__vai_t__38996AB5;
-GO
-
--- 2. Có thể update dữ liệu thoải mái bây giờ
-UPDATE dbo.NguoiDung 
-SET vai_tro = N'CHỦ' 
-WHERE vai_tro IN (N'QUẢN LÝ', N'QUẢN TRỊ');
-
-UPDATE dbo.NguoiDung 
-SET vai_tro = N'CHỦ' 
-WHERE email = 'thicongnghe19@gmail.com';
-GO
-
--- 3. Tạo lại ràng buộc chuẩn (Chỉ chấp nhận 3 vai trò)
-ALTER TABLE dbo.NguoiDung ADD CONSTRAINT CK_NguoiDung_VaiTro_New 
-CHECK (vai_tro IN (N'CHỦ', N'NHÂN VIÊN', N'HỘI VIÊN'));
-GO
-
--- 4. Xem kết quả
-SELECT ma_nguoi_dung, ho_ten, email, vai_tro FROM dbo.NguoiDung;
-
 
 USE GymEquipmentDB;
 GO

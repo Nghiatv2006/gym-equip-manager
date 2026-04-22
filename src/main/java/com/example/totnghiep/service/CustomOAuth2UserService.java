@@ -26,24 +26,23 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
         OAuth2User oAuth2User = super.loadUser(request);
 
         String email   = oAuth2User.getAttribute("email");
-        String hoTen   = oAuth2User.getAttribute("name");
         String picture = oAuth2User.getAttribute("picture");
 
         log.info("[OAuth2] Đang xử lý login Google: email={}", email);
 
+        // Chỉ cho phép những tài khoản đã được admin tạo sẵn trong hệ thống
         NguoiDung nguoiDung = nguoiDungRepository.findByEmail(email)
-                .orElseGet(() -> {
-                    log.info("[OAuth2] Tài khoản mới – tiến hành tạo: email={}", email);
-                    return NguoiDung.builder()
-                            .hoTen(hoTen)
-                            .email(email)
-                            .anhDaiDien(picture)
-                            .vaiTro("NHÂN VIÊN")
-                            .matKhauHash(null)
-                            .dangHoatDong(true)
-                            .build();
+                .orElseThrow(() -> {
+                    log.warn("[OAuth2] Từ chối truy cập – email chưa được cấp quyền: {}", email);
+                    return new OAuth2AuthenticationException("google_account_not_registered");
                 });
 
+        if (Boolean.FALSE.equals(nguoiDung.getDangHoatDong())) {
+            log.warn("[OAuth2] Tài khoản bị vô hiệu hoá: email={}", email);
+            throw new OAuth2AuthenticationException("account_disabled");
+        }
+
+        // Cập nhật ảnh đại diện nếu Google trả về ảnh mới
         if (picture != null && !picture.equals(nguoiDung.getAnhDaiDien())) {
             nguoiDung.setAnhDaiDien(picture);
         }
@@ -51,10 +50,10 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
 
         try {
             NguoiDung saved = nguoiDungRepository.save(nguoiDung);
-            log.info("[OAuth2] Đã lưu NguoiDung thành công: id={}, email={}", saved.getMaNguoiDung(), saved.getEmail());
+            log.info("[OAuth2] Đăng nhập thành công: id={}, email={}", saved.getMaNguoiDung(), saved.getEmail());
         } catch (Exception e) {
-            log.error("[OAuth2] Lỗi khi lưu NguoiDung: {}", e.getMessage(), e);
-            throw new OAuth2AuthenticationException("Không thể lưu thông tin người dùng: " + e.getMessage());
+            log.error("[OAuth2] Lỗi khi cập nhật NguoiDung: {}", e.getMessage(), e);
+            throw new OAuth2AuthenticationException("Không thể cập nhật thông tin: " + e.getMessage());
         }
 
         return new CustomOAuth2User(oAuth2User, nguoiDung);

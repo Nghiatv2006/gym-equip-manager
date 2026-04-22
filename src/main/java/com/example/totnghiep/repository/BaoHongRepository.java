@@ -19,4 +19,17 @@ public interface BaoHongRepository extends JpaRepository<BaoHong, Integer> {
     List<BaoHong> findGanDay(Pageable pageable);
 
     List<BaoHong> findByThietBi_MaThietBiOrderByThoiGianBaoDesc(Integer maThietBi);
+
+    /** TB-30: Lấy tất cả báo hỏng mà một người đã gửi */
+    List<BaoHong> findByNguoiBaoOrderByThoiGianBaoDesc(Integer nguoiBao);
+
+    /** TB-33: Đếm số phếu báo hỏng mà một người đã GỬi */
+    long countByNguoiBao(Integer nguoiBao);
+
+    /** TB-33: Đếm số phiếu được PHÂN CÔNG cho một người */
+    long countByNguoiPhanCong(Integer nguoiPhanCong);
+
+    /** TB-33: Đếm số phiếu được phân công và ĐÃ XONG */
+    long countByNguoiPhanCongAndTrangThaiIn(Integer nguoiPhanCong, java.util.Collection<String> trangThai);
 }
+

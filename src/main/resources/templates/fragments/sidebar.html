@@ -49,6 +49,13 @@
                 <span class="ms-auto badge bg-warning text-dark" style="font-size:0.65rem;">Sắp ra</span>
             </a>
 
+            <!-- TB-30: Báo hỏng của tôi (Nhân viên + Hội viên) -->
+            <a href="/thietbi/bao-cua-toi" class="nav-link"
+               sec:authorize="hasAnyRole('NHAN_VIEN','HOI_VIEN')"
+               th:classappend="${activePage == 'bao-cua-toi'} ? ' active' : ''">
+                <i class="fas fa-exclamation-circle"></i> Báo hỏng của tôi
+            </a>
+
             <!-- Quản lý (owner only) -->
             <div class="menu-title" sec:authorize="hasRole('CHU')">Quản lý</div>
             <a href="/khuvuc" class="nav-link"
@@ -66,6 +73,19 @@
                sec:authorize="hasRole('CHU')"
                th:classappend="${activePage == 'nhanvien'} ? ' active' : ''">
                 <i class="fas fa-users"></i> Nhân viên
+            </a>
+            <!-- TB-33: Hoạt động báo hỏng -->
+            <a th:href="@{/nhanvien/hoatdong}" class="nav-link"
+               sec:authorize="hasRole('CHU')"
+               th:classappend="${activePage == 'hoatdong'} ? ' active' : ''"
+               style="padding-left: 2.2rem; font-size: 0.88rem;">
+                <i class="fas fa-chart-bar"></i> Hoạt động báo hỏng
+            </a>
+            <!-- Hội viên -->
+            <a th:href="@{/nhanvien/hoivien}" class="nav-link"
+               sec:authorize="hasRole('CHU')"
+               th:classappend="${activePage == 'hoivien'} ? ' active' : ''">
+                <i class="fas fa-user-friends"></i> Hội viên
             </a>
             <a th:href="@{/nhatky}" class="nav-link"
                sec:authorize="hasRole('CHU')"
